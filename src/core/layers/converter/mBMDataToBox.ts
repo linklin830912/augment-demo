@@ -4,18 +4,21 @@ import {
   type BoxInstanceAttributes,
 } from "../instance/BoxInstnaceLayer";
 
-export const GRADE_RANGES: Record<number, { min: number; max: number }> = {
-  10: { min: 0, max: 16 },
-  5: { min: 4, max: 7 },
-  3: { min: 5, max: 51 },
-  6: { min: 0, max: 3 },
-  11: { min: 0, max: 1 },
-  2: { min: 0, max: 17 },
-  4: { min: 1, max: 7 },
-  7: { min: 50, max: 3062 },
-  1: { min: 6, max: 200 },
-  9: { min: 0, max: 6 },
-  8: { min: 0, max: 2 },
+export const GRADE_RANGES: Record<
+  number,
+  { min: number; max: number; index: number }
+> = {
+  10: { min: 0, max: 16, index: 0 },
+  5: { min: 4, max: 7, index: 1 },
+  3: { min: 5, max: 51, index: 2 },
+  6: { min: 0, max: 3, index: 3 },
+  11: { min: 0, max: 1, index: 4 },
+  2: { min: 0, max: 17, index: 5 },
+  4: { min: 1, max: 7, index: 6 },
+  7: { min: 50, max: 3062, index: 7 },
+  1: { min: 6, max: 200, index: 8 },
+  9: { min: 0, max: 6, index: 9 },
+  8: { min: 0, max: 2, index: 10 },
 };
 
 export const CATEGORY_RANGES: Record<string, { min: number; max: number }> = {

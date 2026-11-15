@@ -109,7 +109,7 @@ vec3 getGradeColor() {
     // Normalize grade into the 0-1 range.
     float range = max(uGradeMax - uGradeMin, 0.000001);
 
-    if (grade > uGradeMaxLim || grade < uGradeMinLim) {
+    if (grade > uGradeMaxLim || grade < uGradeMinLim || grade == 0.0) {
         discard;
     }
 

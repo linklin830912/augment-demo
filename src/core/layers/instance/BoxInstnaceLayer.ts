@@ -213,7 +213,6 @@ export class BoxInstanceLayer {
     const textureData = this.gradeTexture.image.data as Float32Array;
 
     textureData.set(data.grades, start * GRADE_WIDTH);
-
     this.gradeTexture.needsUpdate = true;
 
     // 4. MBM attributes
@@ -226,6 +225,31 @@ export class BoxInstanceLayer {
     this.mesh.count = this.count;
   }
 
+  //   test(): void {
+  //     const textureData = this.gradeTexture.image.data as Float32Array;
+
+  //     const layerSize = GRADE_WIDTH * MAX_TEXTURE_HEIGHT;
+  //     const layerCount = textureData.length / layerSize;
+
+  //     for (let layer = 0; layer < layerCount; layer++) {
+  //       const start = layer * layerSize;
+  //       const end = start + layerSize;
+
+  //       const layerData = textureData.slice(start, end);
+
+  //       //   console.log(`Layer ${layer}:`, layerData);
+
+  //       console.log(
+  //         `Layer ${layer} as rows:`,
+  //         Array.from({ length: MAX_TEXTURE_HEIGHT }, (_, row) =>
+  //           Array.from(
+  //             layerData.slice(row * GRADE_WIDTH, (row + 1) * GRADE_WIDTH),
+  //           ),
+  //         ),
+  //       );
+  //     }
+  //   }
+
   // Category
   setCategoryIndex(index: number): void {
     this.uniforms.uCatIndex.value = index;
@@ -233,7 +257,7 @@ export class BoxInstanceLayer {
 
   // Grade
   setGradeIndex(index: number): void {
-    this.uniforms.uGradeIndex.value = index;
+    this.uniforms.uGradeIndex.value = GRADE_RANGES[index].index;
     this.uniforms.uGradeMax.value = GRADE_RANGES[index].max;
     this.uniforms.uGradeMin.value = GRADE_RANGES[index].min;
   }

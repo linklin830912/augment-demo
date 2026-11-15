@@ -139,6 +139,8 @@ export class Engine {
         },
       }),
     ]);
+
+    // mbmLayer.test();
   }
 
   private animate = (): void => {
