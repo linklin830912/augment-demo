@@ -33,6 +33,7 @@ uniform float uMovementProgress;
 flat out uint vCategory;
 flat out uint vInstanceIndex;
 out float vDisplacement;
+out vec3 vNormal;
 
 void main() {
     vInstanceIndex = aInstanceIndex;
@@ -45,6 +46,12 @@ void main() {
     if (uIsMbm) {
         transformed.xyz += aMbmMovement * uMovementProgress;
     }
+
+    mat3 normalMatrix = transpose(
+        inverse(mat3(modelViewMatrix * instanceMatrix))
+    );
+
+    vNormal = normalize(normalMatrix * normal);
 
     gl_Position = projectionMatrix * modelViewMatrix * transformed;
 }
@@ -66,6 +73,7 @@ flat in uint vCategory;
 flat in uint vInstanceIndex;
 
 in float vDisplacement;
+in vec3 vNormal;
 
 uniform sampler2DArray uGradeTexture;
 uniform int uGradeIndex;
@@ -131,6 +139,18 @@ vec3 getGradeColor() {
     return mix(midColor, highColor, (t - 0.5) * 2.0);
 }
 
+vec3 applyLighting(vec3 color) {
+    vec3 normalDir = normalize(vNormal);
+    vec3 lightDir = normalize(vec3(0.5, 1.0, 0.8));
+
+    float ambient = 0.35;
+    float diffuse = max(dot(normalDir, lightDir), 0.0);
+
+    float lighting = ambient + diffuse * 0.65;
+
+    return color * lighting;
+}
+
 void main() {
     vec3 finalColor;
     
@@ -144,6 +164,8 @@ void main() {
     } else {
         finalColor = getGradeColor();
     }
+
+    finalColor = applyLighting(finalColor);
 
     outColor = vec4(finalColor, 1.0);
 }

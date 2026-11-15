@@ -7,9 +7,11 @@ import type { MbmData, SurfaceData } from "../services/type";
 import { stream } from "../services/stream";
 import { surfaceDataToMesh } from "./layers/converter/surfaceDataToMesh";
 import { MeshInstanceLayer } from "./layers/instance/MeshInstnaceLayer";
-import { getPreSurface } from "../services/api";
+import { getBlastHoles, getPreSurface } from "../services/api";
 import { createMeshLayer } from "./layers/createMeshLayer";
 import { createSceneStore } from "./store";
+import { PipeInstanceLayer } from "./layers/instance/PipeInstanceLayer";
+import { blastHoleDataToPipe } from "./layers/converter/blastHoleDataToPipe";
 
 export class Engine {
   readonly sceneStore = createSceneStore();
@@ -57,14 +59,14 @@ export class Engine {
 
     container.appendChild(this.renderer.domElement);
 
-    // Basic lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1);
-    this.scene.add(ambientLight);
+    // // Basic lighting
+    // const ambientLight = new THREE.AmbientLight(0xffffff, 1);
+    // this.scene.add(ambientLight);
 
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 2);
+    // const directionalLight = new THREE.DirectionalLight(0xffffff, 2);
 
-    directionalLight.position.set(100, 100, 200);
-    this.scene.add(directionalLight);
+    // directionalLight.position.set(100, 100, 200);
+    // this.scene.add(directionalLight);
 
     // Camera controls
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -81,8 +83,6 @@ export class Engine {
 
     this.controls.update();
 
-    createTest(this.scene);
-
     // Resize handling
     this.resizeObserver = new ResizeObserver(() => {
       this.resize();
@@ -96,49 +96,47 @@ export class Engine {
 
   async initialize(isDisposed: () => boolean): Promise<void> {
     createTest(this.scene);
-    // const data = await getPreString();
-    // const data = await getPreSurface();
-    // const data = await getMBM();
 
     if (isDisposed()) return;
-
-    // const preStringLayer = createStringLayer(
-    //   this.scene,
-    //   data,
-    //   new THREE.Color("red"),
-    // );
-
-    // const preSurfaceLayer = createMeshLayer(
-    //   this.scene,
-    //   data,
-    //   new THREE.Color("red"),
-    // );
-
-    // console.log("!!!", this.renderer.capabilities.maxTextureSize);
-
-    // const layer = createMBMLayer(this.scene, data);
 
     const preSurfaceLayer = new MeshInstanceLayer(
       this.scene,
       new THREE.Color("#A9825A"),
     );
+
     const mbmLayer = new BoxInstanceLayer(this.scene, 394017);
     this.sceneStore.getState().setMbmLayer(mbmLayer);
 
-    await Promise.all([
+    const pstSurfaceLayer = new MeshInstanceLayer(
+      this.scene,
+      new THREE.Color("#A9825A"),
+    );
+
+    const blastHoleLayer = new PipeInstanceLayer(this.scene);
+
+    const [blastHoleData] = await Promise.all([
+      getBlastHoles(),
       stream<MbmData>({
         url: "/data/output/1_mbm.csv",
         onChunk: (rows) => {
           mbmLayer.addData(mBMDataToBox(rows));
         },
       }),
-      stream<SurfaceData>({
-        url: "/data/input/1_pre_surface.csv",
-        onChunk: (rows, total) => {
-          preSurfaceLayer.addData(surfaceDataToMesh(rows, total));
-        },
-      }),
+      // stream<SurfaceData>({
+      //   url: "/data/input/1_pre_surface.csv",
+      //   onChunk: (rows, total) => {
+      //     preSurfaceLayer.addData(surfaceDataToMesh(rows, total));
+      //   },
+      // }),
+      // stream<SurfaceData>({
+      //   url: "/data/input/1_pst_surface.csv",
+      //   onChunk: (rows, total) => {
+      //     pstSurfaceLayer.addData(surfaceDataToMesh(rows, total));
+      //   },
+      // }),
     ]);
+
+    blastHoleLayer.addData(blastHoleDataToPipe(blastHoleData));
 
     // mbmLayer.test();
   }

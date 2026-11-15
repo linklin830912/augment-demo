@@ -80,6 +80,12 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
 
   const showCategory = colorDisp === 0;
   const gradeRange = GRADE_RANGES[mbmGradeIndex];
+  const gradeSpan = Math.max(gradeRange.max - gradeRange.min, 0.001);
+  const gradeStep = gradeSpan >= 10 ? 1 : 0.001;
+  const gradeMinPct =
+    ((gradeMinLim - gradeRange.min) / gradeSpan) * 100;
+  const gradeMaxPct =
+    ((gradeMaxLim - gradeRange.min) / gradeSpan) * 100;
 
   return (
     <div className="mbm-panel">
@@ -159,42 +165,54 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
             ))}
           </select>
 
-          <div className="mbm-panel__limit-row">
-            <label className="mbm-panel__limit">
-              <span className="mbm-panel__subtitle">Min</span>
-              <input
-                className="mbm-panel__number"
-                type="number"
-                min={gradeRange.min}
-                max={gradeRange.max}
-                step={0.001}
-                value={gradeMinLim}
-                aria-label="Grade minimum limit"
-                onChange={(event) => {
-                  const next = Number(event.target.value);
-                  if (!Number.isFinite(next)) return;
-                  setGradeLimit(next, gradeMaxLim);
-                }}
-              />
-            </label>
+          <div className="mbm-panel__slider-header">
+            <span className="mbm-panel__subtitle">Limit</span>
+            <span className="mbm-panel__slider-value">
+              {gradeMinLim.toFixed(gradeStep < 1 ? 3 : 0)}
+              {" – "}
+              {gradeMaxLim.toFixed(gradeStep < 1 ? 3 : 0)}
+            </span>
+          </div>
 
-            <label className="mbm-panel__limit">
-              <span className="mbm-panel__subtitle">Max</span>
-              <input
-                className="mbm-panel__number"
-                type="number"
-                min={gradeRange.min}
-                max={gradeRange.max}
-                step={0.001}
-                value={gradeMaxLim}
-                aria-label="Grade maximum limit"
-                onChange={(event) => {
-                  const next = Number(event.target.value);
-                  if (!Number.isFinite(next)) return;
-                  setGradeLimit(gradeMinLim, next);
-                }}
-              />
-            </label>
+          <div className="mbm-panel__range">
+            <div className="mbm-panel__range-track" />
+            <div
+              className="mbm-panel__range-fill"
+              style={{
+                left: `${gradeMinPct}%`,
+                width: `${Math.max(gradeMaxPct - gradeMinPct, 0)}%`,
+              }}
+            />
+
+            <input
+              className="mbm-panel__range-thumb"
+              type="range"
+              min={gradeRange.min}
+              max={gradeRange.max}
+              step={gradeStep}
+              value={gradeMinLim}
+              aria-label="Grade minimum limit"
+              onChange={(event) => {
+                const next = Number(event.target.value);
+                if (!Number.isFinite(next)) return;
+                setGradeLimit(Math.min(next, gradeMaxLim), gradeMaxLim);
+              }}
+            />
+
+            <input
+              className="mbm-panel__range-thumb"
+              type="range"
+              min={gradeRange.min}
+              max={gradeRange.max}
+              step={gradeStep}
+              value={gradeMaxLim}
+              aria-label="Grade maximum limit"
+              onChange={(event) => {
+                const next = Number(event.target.value);
+                if (!Number.isFinite(next)) return;
+                setGradeLimit(gradeMinLim, Math.max(next, gradeMinLim));
+              }}
+            />
           </div>
         </div>
       )}
