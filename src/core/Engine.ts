@@ -1,13 +1,14 @@
 import * as THREE from "three";
 import { createTest } from "./test";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { getMBM, getPreString, getPreSurface } from "../services/api";
-import { createStringLayer } from "./layers/createStringLayer";
-import { createMeshLayer } from "./layers/createMeshLayer";
-import { createMBMLayer } from "./layers/createMBMLayer";
 import { BoxInstanceLayer } from "./layers/instance/BoxInstnaceLayer";
-import { streamMBM } from "../services/streamMBM";
-import { convertMBMDataToBox } from "./layers/convertMBMDataToBox";
+import { mBMDataToBox } from "./layers/converter/mBMDataToBox";
+import type { MbmData, SurfaceData } from "../services/type";
+import { stream } from "../services/stream";
+import { surfaceDataToMesh } from "./layers/converter/surfaceDataToMesh";
+import { MeshInstanceLayer } from "./layers/instance/MeshInstnaceLayer";
+import { getPreSurface } from "../services/api";
+import { createMeshLayer } from "./layers/createMeshLayer";
 
 export class Engine {
   readonly scene: THREE.Scene;
@@ -93,7 +94,6 @@ export class Engine {
 
   async initialize(isDisposed: () => boolean): Promise<void> {
     createTest(this.scene);
-
     // const data = await getPreString();
     // const data = await getPreSurface();
     // const data = await getMBM();
@@ -116,14 +116,23 @@ export class Engine {
 
     // const layer = createMBMLayer(this.scene, data);
     const capacity = 1_000_000;
+    const preSurfaceLayer = new MeshInstanceLayer(
+      this.scene,
+      new THREE.Color("#A9825A"),
+    );
     const mbmLayer = new BoxInstanceLayer(this.scene, capacity);
 
     await Promise.all([
-      streamMBM({
-        capacity,
+      stream<MbmData>({
+        url: "/data/output/1_mbm.csv",
         onChunk: (rows) => {
-          mbmLayer.addData(convertMBMDataToBox(rows));
-          console.log("!!!");
+          mbmLayer.addData(mBMDataToBox(rows));
+        },
+      }),
+      stream<SurfaceData>({
+        url: "/data/input/1_pre_surface.csv",
+        onChunk: (rows, total) => {
+          preSurfaceLayer.addData(surfaceDataToMesh(rows, total));
         },
       }),
     ]);

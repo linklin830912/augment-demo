@@ -1,7 +1,26 @@
-import type { MbmData } from "../../services/type";
-import type { BoxInstanceAttributes } from "./instance/BoxInstnaceLayer";
+import type { MbmData } from "../../../services/type";
+import type { BoxInstanceAttributes } from "../instance/BoxInstnaceLayer";
 
-export function convertMBMDataToBox(raw: MbmData[]): BoxInstanceAttributes {
+export const GRADE_RANGES: Record<string, { min: number; max: number }> = {
+  grade_10: { min: 0, max: 16 },
+  grade_05: { min: 4, max: 7 },
+  grade_03: { min: 5, max: 51 },
+  grade_06: { min: 0, max: 3 },
+  grade_11: { min: 0, max: 1 },
+  grade_02: { min: 0, max: 17 },
+  grade_04: { min: 1, max: 7 },
+  grade_07: { min: 50, max: 3062 },
+  grade_01: { min: 6, max: 200 },
+  grade_09: { min: 0, max: 6 },
+  grade_08: { min: 0, max: 2 },
+};
+export const CATEGORY_RANGES: Record<string, { min: number; max: number }> = {
+  cat_2: { min: 1, max: 5 },
+  cat_3: { min: 1, max: 6 },
+  cat_1: { min: 1, max: 6 },
+};
+
+export function mBMDataToBox(raw: MbmData[]): BoxInstanceAttributes {
   const count = raw.length;
 
   if (count === 0) {
