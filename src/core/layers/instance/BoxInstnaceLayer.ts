@@ -2,6 +2,9 @@ import * as THREE from "three";
 import { BOX_FRAGMENT_SHADER, BOX_VERTEX_SHADER } from "./shaders/box";
 import { createGradeTexture } from "../createGradeTexture";
 
+const GRADE_WIDTH = 11;
+const MAX_TEXTURE_HEIGHT = 16384;
+
 export interface BoxInstanceAttributes {
   positions: Float32Array;
   scales: Float32Array;
@@ -15,125 +18,279 @@ export interface BoxInstanceAttributes {
   };
 }
 
+export interface BoxInstanceUniforms {
+  uGradeTexture: { value: THREE.DataArrayTexture };
+  uGradeIndex: { value: number };
+  uGradeMin: { value: number };
+  uGradeMax: { value: number };
+  uIsMbm: { value: boolean };
+}
+
 export class BoxInstanceLayer {
-  private mesh: THREE.InstancedMesh;
+  private readonly mesh: THREE.InstancedMesh;
+  private readonly gradeTexture: THREE.DataArrayTexture;
+  private readonly uniforms: BoxInstanceUniforms;
 
-  readonly gradeTexture: THREE.DataArrayTexture;
+  private readonly capacity: number;
+  private count = 0;
 
-  private uniforms: {
-    uGradeTexture: { value: THREE.DataArrayTexture };
-    uGradeIndex: { value: number };
-    uGradeMin: { value: number };
-    uGradeMax: { value: number };
-    uIsMbm: { value: boolean };
+  private readonly categories: Uint32Array;
+
+  private mbm?: {
+    indices: Int32Array;
+    position: Float32Array;
+    bearings: Float32Array;
   };
 
-  constructor(scene: THREE.Scene, data: BoxInstanceAttributes) {
-    const count = data.positions.length / 3;
+  private readonly dummy = new THREE.Object3D();
 
-    if (
-      !Number.isInteger(count) ||
-      count === 0 ||
-      data.scales.length !== count * 3 ||
-      data.categories.length !== count * 3 ||
-      data.grades.length !== count * 11
-    ) {
-      throw new Error("Invalid box instance attribute lengths.");
+  constructor(scene: THREE.Scene, capacity = 1_000_000) {
+    if (!Number.isInteger(capacity) || capacity <= 0) {
+      throw new Error("Invalid instance capacity.");
     }
 
+    this.capacity = capacity;
+
+    const layerCount = Math.ceil(capacity / MAX_TEXTURE_HEIGHT);
+
+    if (layerCount > 256) {
+      throw new Error("Grade texture exceeds supported layer capacity.");
+    }
+
+    // Geometry
     const geometry = new THREE.BoxGeometry(1, 1, 1);
 
-    // Instance matrices
-    this.mesh = new THREE.InstancedMesh(
-      geometry,
-      new THREE.MeshBasicMaterial(),
-      count,
-    );
-
-    const dummy = new THREE.Object3D();
-
-    for (let i = 0; i < count; i++) {
-      const offset = i * 3;
-
-      dummy.position.set(
-        data.positions[offset],
-        data.positions[offset + 1],
-        data.positions[offset + 2],
-      );
-
-      dummy.scale.set(
-        data.scales[offset],
-        data.scales[offset + 1],
-        data.scales[offset + 2],
-      );
-
-      dummy.updateMatrix();
-      this.mesh.setMatrixAt(i, dummy.matrix);
-    }
-
-    this.mesh.instanceMatrix.needsUpdate = true;
-
     // Instance index
-    const instanceIndices = new Float32Array(count);
+    const instanceIndices = new Float32Array(capacity);
 
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < capacity; i++) {
       instanceIndices[i] = i;
     }
 
-    geometry.setAttribute(
-      "aInstanceIndex",
-      new THREE.InstancedBufferAttribute(instanceIndices, 1),
+    const indexAttribute = new THREE.InstancedBufferAttribute(
+      instanceIndices,
+      1,
     );
+
+    indexAttribute.setUsage(THREE.StaticDrawUsage);
+
+    geometry.setAttribute("aInstanceIndex", indexAttribute);
 
     // Categories
-    geometry.setAttribute(
-      "aCategories",
-      new THREE.InstancedBufferAttribute(data.categories, 3),
+    this.categories = new Uint32Array(capacity * 3);
+
+    const categoryAttribute = new THREE.InstancedBufferAttribute(
+      this.categories,
+      3,
+      false,
+      1,
     );
 
-    // Grade texture: 11 columns x block count rows
-    this.gradeTexture = createGradeTexture(data.grades, count);
+    categoryAttribute.setUsage(THREE.DynamicDrawUsage);
 
-    // MBM attributes
-    if (data.mbm) {
-      geometry.setAttribute(
-        "aMbmIndices",
-        new THREE.InstancedBufferAttribute(data.mbm.indices, 2),
-      );
+    geometry.setAttribute("aCategories", categoryAttribute);
 
-      geometry.setAttribute(
-        "aMbmPosition",
-        new THREE.InstancedBufferAttribute(data.mbm.position, 3),
-      );
+    // Grade texture
+    this.gradeTexture = createGradeTexture(new Float32Array(0), capacity);
 
-      geometry.setAttribute(
-        "aMbmBearings",
-        new THREE.InstancedBufferAttribute(data.mbm.bearings, 3),
-      );
-    }
-
+    // Uniforms
     this.uniforms = {
       uGradeTexture: { value: this.gradeTexture },
       uGradeIndex: { value: 0 },
       uGradeMin: { value: 0 },
       uGradeMax: { value: 100 },
-      uIsMbm: { value: data.mbm !== undefined },
+      uIsMbm: { value: false },
     };
 
+    // Material
     const material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
-      uniforms: this.uniforms,
+      uniforms: this.uniforms as any,
       vertexShader: BOX_VERTEX_SHADER,
       fragmentShader: BOX_FRAGMENT_SHADER,
     });
 
-    this.mesh.material = material;
+    // Instanced mesh
+    this.mesh = new THREE.InstancedMesh(geometry, material, capacity);
+
+    this.mesh.count = 0;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+    this.mesh.frustumCulled = false;
 
     scene.add(this.mesh);
   }
 
+  // Add streaming batch
+  addData(data: BoxInstanceAttributes): void {
+    const batchCount = data.positions.length / 3;
+
+    if (
+      !Number.isInteger(batchCount) ||
+      batchCount === 0 ||
+      data.scales.length !== batchCount * 3 ||
+      data.categories.length !== batchCount * 3 ||
+      data.grades.length !== batchCount * GRADE_WIDTH
+    ) {
+      throw new Error("Invalid box instance attribute lengths.");
+    }
+
+    const start = this.count;
+    const end = start + batchCount;
+
+    if (end > this.capacity) {
+      throw new Error(
+        `Box instance capacity exceeded: ${end}/${this.capacity}`,
+      );
+    }
+
+    // 1. Instance matrices
+    for (let i = 0; i < batchCount; i++) {
+      const sourceOffset = i * 3;
+      const instanceIndex = start + i;
+
+      this.dummy.position.set(
+        data.positions[sourceOffset],
+        data.positions[sourceOffset + 1],
+        data.positions[sourceOffset + 2],
+      );
+
+      this.dummy.scale.set(
+        data.scales[sourceOffset],
+        data.scales[sourceOffset + 1],
+        data.scales[sourceOffset + 2],
+      );
+
+      this.dummy.updateMatrix();
+
+      this.mesh.setMatrixAt(instanceIndex, this.dummy.matrix);
+    }
+
+    const instanceMatrix = this.mesh.instanceMatrix;
+
+    instanceMatrix.addUpdateRange(start * 16, batchCount * 16);
+
+    instanceMatrix.needsUpdate = true;
+
+    // 2. Categories
+    this.categories.set(data.categories, start * 3);
+
+    const categoryAttribute = this.mesh.geometry.getAttribute(
+      "aCategories",
+    ) as THREE.InstancedBufferAttribute;
+
+    categoryAttribute.addUpdateRange(start * 3, batchCount * 3);
+
+    categoryAttribute.needsUpdate = true;
+
+    // 3. Grade texture
+    const textureData = this.gradeTexture.image.data as Float32Array;
+
+    textureData.set(data.grades, start * GRADE_WIDTH);
+
+    this.gradeTexture.needsUpdate = true;
+
+    // 4. MBM attributes
+    if (data.mbm) {
+      this.updateMBM(data.mbm, start, batchCount);
+    }
+
+    // 5. Update active instance count
+    this.count = end;
+    this.mesh.count = this.count;
+  }
+
+  // MBM attributes
+  private updateMBM(
+    data: NonNullable<BoxInstanceAttributes["mbm"]>,
+    start: number,
+    batchCount: number,
+  ): void {
+    if (
+      data.indices.length !== batchCount * 2 ||
+      data.position.length !== batchCount * 3 ||
+      data.bearings.length !== batchCount * 3
+    ) {
+      throw new Error("Invalid MBM attribute lengths.");
+    }
+
+    if (!this.mbm) {
+      this.mbm = {
+        indices: new Int32Array(this.capacity * 2),
+        position: new Float32Array(this.capacity * 3),
+        bearings: new Float32Array(this.capacity * 3),
+      };
+
+      const geometry = this.mesh.geometry;
+
+      const indicesAttribute = new THREE.InstancedBufferAttribute(
+        this.mbm.indices,
+        2,
+      );
+
+      const positionAttribute = new THREE.InstancedBufferAttribute(
+        this.mbm.position,
+        3,
+      );
+
+      const bearingsAttribute = new THREE.InstancedBufferAttribute(
+        this.mbm.bearings,
+        3,
+      );
+
+      indicesAttribute.setUsage(THREE.DynamicDrawUsage);
+      positionAttribute.setUsage(THREE.DynamicDrawUsage);
+      bearingsAttribute.setUsage(THREE.DynamicDrawUsage);
+
+      geometry.setAttribute("aMbmIndices", indicesAttribute);
+
+      geometry.setAttribute("aMbmPosition", positionAttribute);
+
+      geometry.setAttribute("aMbmBearings", bearingsAttribute);
+
+      this.uniforms.uIsMbm.value = true;
+    }
+
+    this.mbm.indices.set(data.indices, start * 2);
+
+    this.mbm.position.set(data.position, start * 3);
+
+    this.mbm.bearings.set(data.bearings, start * 3);
+
+    const geometry = this.mesh.geometry;
+
+    const updates = [
+      {
+        name: "aMbmIndices",
+        offset: start * 2,
+        count: batchCount * 2,
+      },
+      {
+        name: "aMbmPosition",
+        offset: start * 3,
+        count: batchCount * 3,
+      },
+      {
+        name: "aMbmBearings",
+        offset: start * 3,
+        count: batchCount * 3,
+      },
+    ];
+
+    for (const update of updates) {
+      const attribute = geometry.getAttribute(
+        update.name,
+      ) as THREE.InstancedBufferAttribute;
+
+      attribute.addUpdateRange(update.offset, update.count);
+
+      attribute.needsUpdate = true;
+    }
+  }
+
+  // Grade controls
   setGradeIndex(index: number): void {
-    if (!Number.isInteger(index) || index < 0 || index >= 11) {
+    if (!Number.isInteger(index) || index < 0 || index >= GRADE_WIDTH) {
       throw new Error("Grade index must be between 0 and 10.");
     }
 
@@ -149,12 +306,24 @@ export class BoxInstanceLayer {
     this.uniforms.uGradeMax.value = max;
   }
 
+  // Visibility
   setVisible(visible: boolean): void {
     this.mesh.visible = visible;
   }
 
+  // Information
+  getCount(): number {
+    return this.count;
+  }
+
+  getCapacity(): number {
+    return this.capacity;
+  }
+
+  // Dispose
   dispose(scene: THREE.Scene): void {
     scene.remove(this.mesh);
+
     this.mesh.geometry.dispose();
 
     const material = this.mesh.material;

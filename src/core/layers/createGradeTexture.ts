@@ -5,16 +5,14 @@ const MAX_TEXTURE_HEIGHT = 16384;
 
 export function createGradeTexture(
   grades: Float32Array,
-  count: number,
+  capacity: number,
 ): THREE.DataArrayTexture {
-  const layerCount = Math.ceil(count / MAX_TEXTURE_HEIGHT);
+  const layerCount = Math.ceil(capacity / MAX_TEXTURE_HEIGHT);
 
-  // Each texture layer has the same dimensions.
   const textureData = new Float32Array(
     GRADE_WIDTH * MAX_TEXTURE_HEIGHT * layerCount,
   );
 
-  // Copy the original grade data into the texture layers.
   textureData.set(grades);
 
   const texture = new THREE.DataArrayTexture(
@@ -32,6 +30,7 @@ export function createGradeTexture(
 
   texture.generateMipmaps = false;
   texture.unpackAlignment = 1;
+
   texture.needsUpdate = true;
 
   return texture;

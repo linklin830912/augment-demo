@@ -5,6 +5,9 @@ import { getMBM, getPreString, getPreSurface } from "../services/api";
 import { createStringLayer } from "./layers/createStringLayer";
 import { createMeshLayer } from "./layers/createMeshLayer";
 import { createMBMLayer } from "./layers/createMBMLayer";
+import { BoxInstanceLayer } from "./layers/instance/BoxInstnaceLayer";
+import { streamMBM } from "../services/streamMBM";
+import { convertMBMDataToBox } from "./layers/convertMBMDataToBox";
 
 export class Engine {
   readonly scene: THREE.Scene;
@@ -93,7 +96,7 @@ export class Engine {
 
     // const data = await getPreString();
     // const data = await getPreSurface();
-    const data = await getMBM();
+    // const data = await getMBM();
 
     if (isDisposed()) return;
 
@@ -109,9 +112,21 @@ export class Engine {
     //   new THREE.Color("red"),
     // );
 
-    console.log("!!!", this.renderer.capabilities.maxTextureSize);
+    // console.log("!!!", this.renderer.capabilities.maxTextureSize);
 
-    const layer = createMBMLayer(this.scene, data);
+    // const layer = createMBMLayer(this.scene, data);
+    const capacity = 1_000_000;
+    const mbmLayer = new BoxInstanceLayer(this.scene, capacity);
+
+    await Promise.all([
+      streamMBM({
+        capacity,
+        onChunk: (rows) => {
+          mbmLayer.addData(convertMBMDataToBox(rows));
+          console.log("!!!");
+        },
+      }),
+    ]);
   }
 
   private animate = (): void => {
