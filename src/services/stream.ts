@@ -3,7 +3,7 @@ import Papa from "papaparse";
 interface StreamOptions<T> {
   url?: string;
   chunkSize?: number;
-  log: boolean;
+  log?: boolean;
   onChunk: (rows: T[], total: number) => void;
   onComplete?: () => void;
   onError?: (error: Error) => void;

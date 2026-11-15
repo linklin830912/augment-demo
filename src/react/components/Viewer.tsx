@@ -1,8 +1,12 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Engine } from "../../core/Engine";
+import { MbmPanel } from "./MbmPanel";
+
+import "./Viewer.css";
 
 export default function Viewer() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [engine, setEngine] = useState<Engine | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -10,6 +14,8 @@ export default function Viewer() {
 
     const engine = new Engine(container);
     let disposed = false;
+
+    setEngine(engine);
 
     void (async () => {
       await engine.initialize(() => disposed);
@@ -22,13 +28,9 @@ export default function Viewer() {
   }, []);
 
   return (
-    <div
-      ref={containerRef}
-      style={{
-        width: "100%",
-        height: "100%",
-        overflow: "hidden",
-      }}
-    />
+    <div className="viewer">
+      <div ref={containerRef} className="viewer__canvas" />
+      {engine && <MbmPanel sceneStore={engine.sceneStore} />}
+    </div>
   );
 }

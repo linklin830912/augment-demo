@@ -1,0 +1,143 @@
+.mbm-panel {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 1000;
+  pointer-events: auto;
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  width: 190px;
+  padding: 14px;
+
+  color: #e5e7eb;
+  background: rgba(30, 32, 36, 0.96);
+  border: 1px solid #41444b;
+  border-radius: 8px;
+
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  font-family: Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+.mbm-panel *,
+.mbm-panel *::before,
+.mbm-panel *::after {
+  box-sizing: border-box;
+}
+
+.mbm-panel__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.mbm-panel__header {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mbm-panel__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.mbm-panel__subtitle {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.mbm-panel__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.mbm-panel__option {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 6px;
+
+  color: #cbd5e1;
+  background: #34373d;
+
+  border: 1px solid #4b5058;
+  border-radius: 5px;
+
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.mbm-panel__option:hover {
+  background: #454a52;
+}
+
+.mbm-panel__option--active {
+  color: #ffffff;
+  background: #2563eb;
+  border-color: #3b82f6;
+}
+
+.mbm-panel__option--active:hover {
+  background: #1d4ed8;
+}
+
+/* Three equal-width category buttons */
+.mbm-panel__section:nth-of-type(3) .mbm-panel__options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.mbm-panel__select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+
+  color: #e5e7eb;
+  background: #34373d;
+
+  border: 1px solid #4b5058;
+  border-radius: 5px;
+
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+
+.mbm-panel__select:hover {
+  background: #454a52;
+}
+
+.mbm-panel__select:focus {
+  border-color: #3b82f6;
+}
+
+.mbm-panel__select option {
+  color: #e5e7eb;
+  background: #34373d;
+}
+
+.mbm-panel__divider {
+  width: 100%;
+  height: 1px;
+  flex-shrink: 0;
+  background: #41444b;
+}

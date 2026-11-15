@@ -9,8 +9,10 @@ import { surfaceDataToMesh } from "./layers/converter/surfaceDataToMesh";
 import { MeshInstanceLayer } from "./layers/instance/MeshInstnaceLayer";
 import { getPreSurface } from "../services/api";
 import { createMeshLayer } from "./layers/createMeshLayer";
+import { createSceneStore } from "./store";
 
 export class Engine {
+  readonly sceneStore = createSceneStore();
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
@@ -115,12 +117,13 @@ export class Engine {
     // console.log("!!!", this.renderer.capabilities.maxTextureSize);
 
     // const layer = createMBMLayer(this.scene, data);
-    const capacity = 1_000_000;
+
     const preSurfaceLayer = new MeshInstanceLayer(
       this.scene,
       new THREE.Color("#A9825A"),
     );
-    const mbmLayer = new BoxInstanceLayer(this.scene, capacity);
+    const mbmLayer = new BoxInstanceLayer(this.scene, 394017);
+    this.sceneStore.getState().setMbmLayer(mbmLayer);
 
     await Promise.all([
       stream<MbmData>({

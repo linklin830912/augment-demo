@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { BOX_FRAGMENT_SHADER, BOX_VERTEX_SHADER } from "./shaders/box";
 import { createGradeTexture } from "../createGradeTexture";
+import { GRADE_RANGES } from "../converter/mBMDataToBox";
 
 const GRADE_WIDTH = 11;
 const MAX_TEXTURE_HEIGHT = 16384;
@@ -19,10 +20,12 @@ export interface BoxInstanceAttributes {
 }
 
 export interface BoxInstanceUniforms {
+  uCatIndex: { value: number };
   uGradeTexture: { value: THREE.DataArrayTexture };
   uGradeIndex: { value: number };
   uGradeMin: { value: number };
   uGradeMax: { value: number };
+  uColorDisp: { value: number };
   uIsMbm: { value: boolean };
 }
 
@@ -61,7 +64,7 @@ export class BoxInstanceLayer {
     const geometry = new THREE.BoxGeometry(1, 1, 1);
 
     // Instance index
-    const instanceIndices = new Float32Array(capacity);
+    const instanceIndices = new Uint32Array(capacity);
 
     for (let i = 0; i < capacity; i++) {
       instanceIndices[i] = i;
@@ -70,11 +73,18 @@ export class BoxInstanceLayer {
     const indexAttribute = new THREE.InstancedBufferAttribute(
       instanceIndices,
       1,
+      false,
     );
 
     indexAttribute.setUsage(THREE.StaticDrawUsage);
+    indexAttribute.gpuType = THREE.IntType;
 
     geometry.setAttribute("aInstanceIndex", indexAttribute);
+
+    console.log(
+      geometry.getAttribute("aInstanceIndex"),
+      geometry.getAttribute("aInstanceIndex")?.array.slice(0, 10),
+    );
 
     // Categories
     this.categories = new Uint32Array(capacity * 3);
@@ -87,7 +97,6 @@ export class BoxInstanceLayer {
     );
 
     categoryAttribute.setUsage(THREE.DynamicDrawUsage);
-
     geometry.setAttribute("aCategories", categoryAttribute);
 
     // Grade texture
@@ -95,6 +104,8 @@ export class BoxInstanceLayer {
 
     // Uniforms
     this.uniforms = {
+      uCatIndex: { value: 0 },
+      uColorDisp: { value: 0 },
       uGradeTexture: { value: this.gradeTexture },
       uGradeIndex: { value: 0 },
       uGradeMin: { value: 0 },
@@ -180,7 +191,7 @@ export class BoxInstanceLayer {
     ) as THREE.InstancedBufferAttribute;
 
     categoryAttribute.addUpdateRange(start * 3, batchCount * 3);
-
+    categoryAttribute.gpuType = THREE.IntType;
     categoryAttribute.needsUpdate = true;
 
     // 3. Grade texture
@@ -198,6 +209,24 @@ export class BoxInstanceLayer {
     // 5. Update active instance count
     this.count = end;
     this.mesh.count = this.count;
+  }
+
+  setCategoryIndex(index: number): void {
+    this.uniforms.uCatIndex.value = index;
+  }
+
+  setGradeIndex(index: number): void {
+    this.uniforms.uGradeIndex.value = index;
+    this.uniforms.uGradeMax.value = GRADE_RANGES[index + 1].max;
+    this.uniforms.uGradeMin.value = GRADE_RANGES[index + 1].min;
+  }
+
+  setColorDisplayMode(mode: number): void {
+    if (mode !== 0 && mode !== 1) {
+      throw new Error("Color display mode must be 0 (category) or 1 (grade).");
+    }
+
+    this.uniforms.uColorDisp.value = mode;
   }
 
   // MBM attributes
@@ -286,24 +315,6 @@ export class BoxInstanceLayer {
 
       attribute.needsUpdate = true;
     }
-  }
-
-  // Grade controls
-  setGradeIndex(index: number): void {
-    if (!Number.isInteger(index) || index < 0 || index >= GRADE_WIDTH) {
-      throw new Error("Grade index must be between 0 and 10.");
-    }
-
-    this.uniforms.uGradeIndex.value = index;
-  }
-
-  setGradeRange(min: number, max: number): void {
-    if (max <= min) {
-      throw new Error("Invalid grade range.");
-    }
-
-    this.uniforms.uGradeMin.value = min;
-    this.uniforms.uGradeMax.value = max;
   }
 
   // Visibility
