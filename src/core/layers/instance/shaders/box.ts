@@ -1,10 +1,15 @@
 // export const BOX_VERTEX_SHADER = `
+
+// in uint aInstanceIndex;
 // in uvec3 aCategories;
 // uniform int uCatIndex;
 // uniform int uColorDisp;
+
 // flat out uint vCategory;
+// flat out uint vInstanceIndex;
 
 // void main() {
+//     vInstanceIndex = aInstanceIndex;
 //     vCategory = aCategories[uCatIndex];
 
 //     vec4 transformed = instanceMatrix * vec4(position, 1.0);
@@ -12,54 +17,34 @@
 //     gl_Position = projectionMatrix * modelViewMatrix * transformed;
 // }
 // `;
-
-// export const BOX_FRAGMENT_SHADER = `
-// precision highp float;
-// precision highp int;
-
-// layout(location = 0) out vec4 outColor;
-
-// uniform int uColorDisp;
-// flat in uint vCategory;
-// flat in uint vInstanceIndex;
-
-// void main() {
-
-//     uint category = vCategory;
-
-//     if (category == 1u) {
-//         outColor = vec4(1.0, 0.0, 0.0, 1.0);
-//     } else if (category == 2u) {
-//         outColor = vec4(1.0, 0.5, 0.0, 1.0);
-//     } else if (category == 3u) {
-//         outColor = vec4(1.0, 1.0, 0.0, 1.0);
-//     } else if (category == 4u) {
-//         outColor = vec4(0.0, 1.0, 0.0, 1.0);
-//     } else if (category == 5u) {
-//         outColor = vec4(0.0, 0.0, 1.0, 1.0);
-//     } else if (category == 6u) {
-//         outColor = vec4(1.0, 0.0, 1.0, 1.0);
-//     } else {
-//         outColor = vec4(1.0, 1.0, 1.0, 1.0);
-//     }
-// }
-// `;
-
 export const BOX_VERTEX_SHADER = `
 
 in uint aInstanceIndex;
 in uvec3 aCategories;
+
 uniform int uCatIndex;
 uniform int uColorDisp;
 
+// MBM movement
+in vec3 aMbmMovement;
+uniform bool uIsMbm;
+uniform float uMovementProgress;
+
 flat out uint vCategory;
 flat out uint vInstanceIndex;
+out float vDisplacement;
 
 void main() {
     vInstanceIndex = aInstanceIndex;
     vCategory = aCategories[uCatIndex];
+    vDisplacement = length(aMbmMovement);
 
     vec4 transformed = instanceMatrix * vec4(position, 1.0);
+
+    // Animate block movement from original to predicted position
+    if (uIsMbm) {
+        transformed.xyz += aMbmMovement * uMovementProgress;
+    }
 
     gl_Position = projectionMatrix * modelViewMatrix * transformed;
 }
@@ -72,6 +57,7 @@ precision highp int;
 layout(location = 0) out vec4 outColor;
 
 uniform int uColorDisp;
+uniform float uFilterByDisplacement;
 
 // Category
 flat in uint vCategory;
@@ -79,10 +65,14 @@ flat in uint vCategory;
 // Grade
 flat in uint vInstanceIndex;
 
+in float vDisplacement;
+
 uniform sampler2DArray uGradeTexture;
 uniform int uGradeIndex;
 uniform float uGradeMin;
 uniform float uGradeMax;
+uniform float uGradeMinLim;
+uniform float uGradeMaxLim;
 
 vec3 getCategoryColor() {
     uint category = vCategory;
@@ -119,6 +109,10 @@ vec3 getGradeColor() {
     // Normalize grade into the 0-1 range.
     float range = max(uGradeMax - uGradeMin, 0.000001);
 
+    if (grade > uGradeMaxLim || grade < uGradeMinLim) {
+        discard;
+    }
+
     float t = clamp(
         (grade - uGradeMin) / range,
         0.0,
@@ -139,6 +133,11 @@ vec3 getGradeColor() {
 
 void main() {
     vec3 finalColor;
+    
+    if (vDisplacement < uFilterByDisplacement) {
+        discard;
+    }
+        
 
     if (uColorDisp == 0) {
         finalColor = getCategoryColor();

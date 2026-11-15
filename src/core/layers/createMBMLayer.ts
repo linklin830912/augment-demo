@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import type { MbmData } from "../../services/type";
-import { BoxInstanceLayer } from "./instance/BoxInstnaceLayer";
+import { BoxInstanceLayer, GRADE_WIDTH } from "./instance/BoxInstnaceLayer";
 import type { BoxInstanceAttributes } from "./instance/BoxInstnaceLayer";
 
 export function createMBMLayer(
@@ -20,7 +20,7 @@ export function createMBMLayer(
   const categories = new Uint32Array(count * 3);
 
   // 11 grades per block
-  const grades = new Float32Array(count * 11);
+  const grades = new Float32Array(count * GRADE_WIDTH);
 
   // MBM attributes
   const indices = new Int32Array(count * 2);
@@ -42,7 +42,7 @@ export function createMBMLayer(
 
     const offset3 = i * 3;
     const offset2 = i * 2;
-    const offset11 = i * 11;
+    const offset11 = i * GRADE_WIDTH;
 
     // Block position
     positions[offset3] = row.XC;

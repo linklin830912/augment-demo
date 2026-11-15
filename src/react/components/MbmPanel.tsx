@@ -43,6 +43,44 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
     (state) => state.setMbmGradeIndex,
   );
 
+  const movementProgress = useSceneStore(
+    sceneStore,
+    (state) => state.mbmMovementProgress,
+  );
+
+  const setMovementProgress = useSceneStore(
+    sceneStore,
+    (state) => state.setMovementProgress,
+  );
+
+  const filterByDisplacement = useSceneStore(
+    sceneStore,
+    (state) => state.mbmFilterByDisplacement,
+  );
+
+  const setFilterByDisplacement = useSceneStore(
+    sceneStore,
+    (state) => state.setFilterByDisplacement,
+  );
+
+  const gradeMinLim = useSceneStore(
+    sceneStore,
+    (state) => state.mbmGradeMinLim,
+  );
+
+  const gradeMaxLim = useSceneStore(
+    sceneStore,
+    (state) => state.mbmGradeMaxLim,
+  );
+
+  const setGradeLimit = useSceneStore(
+    sceneStore,
+    (state) => state.setGradeLimit,
+  );
+
+  const showCategory = colorDisp === 0;
+  const gradeRange = GRADE_RANGES[mbmGradeIndex];
+
   return (
     <div className="mbm-panel">
       <div className="mbm-panel__section">
@@ -51,12 +89,17 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
           <span className="mbm-panel__subtitle">Color display</span>
         </div>
 
-        <div className="mbm-panel__options">
+        <div
+          className="mbm-panel__toggle"
+          role="group"
+          aria-label="Color display mode"
+        >
           <button
             type="button"
-            className={`mbm-panel__option ${
-              colorDisp === 0 ? "mbm-panel__option--active" : ""
+            className={`mbm-panel__toggle-option ${
+              showCategory ? "mbm-panel__toggle-option--active" : ""
             }`}
+            aria-pressed={showCategory}
             onClick={() => setColorDisp(0)}
           >
             Category
@@ -64,9 +107,10 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
 
           <button
             type="button"
-            className={`mbm-panel__option ${
-              colorDisp === 1 ? "mbm-panel__option--active" : ""
+            className={`mbm-panel__toggle-option ${
+              !showCategory ? "mbm-panel__toggle-option--active" : ""
             }`}
+            aria-pressed={!showCategory}
             onClick={() => setColorDisp(1)}
           >
             Grade
@@ -76,45 +120,127 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
 
       <div className="mbm-panel__divider" />
 
-      <div className="mbm-panel__section">
-        <span className="mbm-panel__subtitle">Category</span>
+      {showCategory ? (
+        <div className="mbm-panel__section">
+          <span className="mbm-panel__subtitle">Category</span>
 
-        <div className="mbm-panel__options">
-          {CATEGORIES.map((category) => (
-            <button
-              key={category.label}
-              type="button"
-              className={`mbm-panel__option ${
-                mbmCatIndex === category.value
-                  ? "mbm-panel__option--active"
-                  : ""
-              }`}
-              onClick={() => setMbmCatIndex(category.value)}
-            >
-              {category.label}
-            </button>
-          ))}
+          <div className="mbm-panel__options mbm-panel__options--categories">
+            {CATEGORIES.map((category) => (
+              <button
+                key={category.label}
+                type="button"
+                className={`mbm-panel__option ${
+                  mbmCatIndex === category.value
+                    ? "mbm-panel__option--active"
+                    : ""
+                }`}
+                onClick={() => setMbmCatIndex(category.value)}
+              >
+                {category.label}
+              </button>
+            ))}
+          </div>
         </div>
+      ) : (
+        <div className="mbm-panel__section">
+          <span className="mbm-panel__subtitle">Grade</span>
+
+          <select
+            className="mbm-panel__select"
+            value={mbmGradeIndex}
+            onChange={(event) => {
+              setMbmGradeIndex(Number(event.target.value));
+            }}
+          >
+            {GRADES.map((grade) => (
+              <option key={grade} value={grade}>
+                {`grade_${grade}`}
+              </option>
+            ))}
+          </select>
+
+          <div className="mbm-panel__limit-row">
+            <label className="mbm-panel__limit">
+              <span className="mbm-panel__subtitle">Min</span>
+              <input
+                className="mbm-panel__number"
+                type="number"
+                min={gradeRange.min}
+                max={gradeRange.max}
+                step={0.001}
+                value={gradeMinLim}
+                aria-label="Grade minimum limit"
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  if (!Number.isFinite(next)) return;
+                  setGradeLimit(next, gradeMaxLim);
+                }}
+              />
+            </label>
+
+            <label className="mbm-panel__limit">
+              <span className="mbm-panel__subtitle">Max</span>
+              <input
+                className="mbm-panel__number"
+                type="number"
+                min={gradeRange.min}
+                max={gradeRange.max}
+                step={0.001}
+                value={gradeMaxLim}
+                aria-label="Grade maximum limit"
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  if (!Number.isFinite(next)) return;
+                  setGradeLimit(gradeMinLim, next);
+                }}
+              />
+            </label>
+          </div>
+        </div>
+      )}
+
+      <div className="mbm-panel__divider" />
+
+      <div className="mbm-panel__section">
+        <div className="mbm-panel__slider-header">
+          <span className="mbm-panel__subtitle">Movement</span>
+          <span className="mbm-panel__slider-value">
+            {movementProgress.toFixed(3)}
+          </span>
+        </div>
+
+        <input
+          className="mbm-panel__slider"
+          type="range"
+          min={0}
+          max={1}
+          step={0.001}
+          value={movementProgress}
+          aria-label="Movement progress"
+          onChange={(event) => {
+            setMovementProgress(Number(event.target.value));
+          }}
+        />
       </div>
 
       <div className="mbm-panel__divider" />
 
       <div className="mbm-panel__section">
-        <span className="mbm-panel__subtitle">Grade</span>
+        <span className="mbm-panel__subtitle">Displacement filter</span>
 
-        <select
-          className="mbm-panel__select"
-          value={mbmGradeIndex}
+        <input
+          className="mbm-panel__number"
+          type="number"
+          min={0}
+          step={0.001}
+          value={filterByDisplacement}
+          aria-label="Filter by displacement"
           onChange={(event) => {
-            setMbmGradeIndex(Number(event.target.value));
+            const next = Number(event.target.value);
+            if (!Number.isFinite(next)) return;
+            setFilterByDisplacement(next);
           }}
-        >
-          {GRADES.map((grade) => (
-            <option key={grade} value={grade}>
-              {`grade_${grade}`}
-            </option>
-          ))}
-        </select>
+        />
       </div>
     </div>
   );

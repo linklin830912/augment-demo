@@ -1,5 +1,8 @@
 import type { MbmData } from "../../../services/type";
-import type { BoxInstanceAttributes } from "../instance/BoxInstnaceLayer";
+import {
+  GRADE_WIDTH,
+  type BoxInstanceAttributes,
+} from "../instance/BoxInstnaceLayer";
 
 export const GRADE_RANGES: Record<number, { min: number; max: number }> = {
   10: { min: 0, max: 16 },
@@ -14,6 +17,7 @@ export const GRADE_RANGES: Record<number, { min: number; max: number }> = {
   9: { min: 0, max: 6 },
   8: { min: 0, max: 2 },
 };
+
 export const CATEGORY_RANGES: Record<string, { min: number; max: number }> = {
   cat_2: { min: 1, max: 5 },
   cat_3: { min: 1, max: 6 },
@@ -33,14 +37,14 @@ export function mBMDataToBox(raw: MbmData[]): BoxInstanceAttributes {
   const categories = new Uint32Array(count * 3);
 
   // 11 grades per block
-  const grades = new Float32Array(count * 11);
+  const grades = new Float32Array(count * GRADE_WIDTH);
 
   // MBM attributes
   const indices = new Int32Array(count * 2);
   const mbmPosition = new Float32Array(count * 3);
   const bearings = new Float32Array(count * 3);
+  const movement = new Float32Array(count * 3);
 
-  // Default values for missing data
   const getNumber = (value: unknown, fallback: number): number => {
     if (value === null || value === undefined || value === "") {
       return fallback;
@@ -55,12 +59,16 @@ export function mBMDataToBox(raw: MbmData[]): BoxInstanceAttributes {
 
     const offset3 = i * 3;
     const offset2 = i * 2;
-    const offset11 = i * 11;
+    const offset11 = i * GRADE_WIDTH;
 
-    // Block position
-    positions[offset3] = row.XC;
-    positions[offset3 + 1] = row.YC;
-    positions[offset3 + 2] = row.ZC;
+    // Original block position: XC, YC, ZC
+    const x = getNumber(row.XC, 0);
+    const y = getNumber(row.YC, 0);
+    const z = getNumber(row.ZC, 0);
+
+    positions[offset3] = x;
+    positions[offset3 + 1] = y;
+    positions[offset3 + 2] = z;
 
     // Block dimensions
     scales[offset3] = row.Xinc;
@@ -94,18 +102,29 @@ export function mBMDataToBox(raw: MbmData[]): BoxInstanceAttributes {
     indices[offset2] = getNumber(row.PREN, -1);
     indices[offset2 + 1] = getNumber(row.PSTN, -1);
 
-    // XF, YF, ZF: NaN means missing
-    mbmPosition[offset3] = getNumber(row.XF, NaN);
-    mbmPosition[offset3 + 1] = getNumber(row.YF, NaN);
-    mbmPosition[offset3 + 2] = getNumber(row.ZF, NaN);
+    // Final block position: XF, YF, ZF
+    const xf = getNumber(row.XF, NaN);
+    const yf = getNumber(row.YF, NaN);
+    const zf = getNumber(row.ZF, NaN);
 
-    // BEARNG_A, BEARNG_Z, DISP_A: NaN means missing
+    mbmPosition[offset3] = xf;
+    mbmPosition[offset3 + 1] = yf;
+    mbmPosition[offset3 + 2] = zf;
+
+    // Movement vector: final position - original position
+    if (Number.isFinite(xf) && Number.isFinite(yf) && Number.isFinite(zf)) {
+      movement[offset3] = xf - x;
+      movement[offset3 + 1] = yf - y;
+      movement[offset3 + 2] = zf - z;
+    }
+
+    // BEARNG_A, BEARNG_Z, DISP_A
     bearings[offset3] = getNumber(row.BEARNG_A, NaN);
     bearings[offset3 + 1] = getNumber(row.BEARNG_Z, NaN);
     bearings[offset3 + 2] = getNumber(row.DISP_A, NaN);
   }
 
-  const data: BoxInstanceAttributes = {
+  return {
     positions,
     scales,
     categories,
@@ -114,8 +133,7 @@ export function mBMDataToBox(raw: MbmData[]): BoxInstanceAttributes {
       indices,
       position: mbmPosition,
       bearings,
+      movement,
     },
   };
-
-  return data;
 }
