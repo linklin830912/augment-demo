@@ -1,22 +1,3 @@
-// export const BOX_VERTEX_SHADER = `
-
-// in uint aInstanceIndex;
-// in uvec3 aCategories;
-// uniform int uCatIndex;
-// uniform int uColorDisp;
-
-// flat out uint vCategory;
-// flat out uint vInstanceIndex;
-
-// void main() {
-//     vInstanceIndex = aInstanceIndex;
-//     vCategory = aCategories[uCatIndex];
-
-//     vec4 transformed = instanceMatrix * vec4(position, 1.0);
-
-//     gl_Position = projectionMatrix * modelViewMatrix * transformed;
-// }
-// `;
 export const BOX_VERTEX_SHADER = `
 
 in uint aInstanceIndex;
@@ -34,11 +15,13 @@ flat out uint vCategory;
 flat out uint vInstanceIndex;
 out float vDisplacement;
 out vec3 vNormal;
+out vec3 vLocalPosition;
 
 void main() {
     vInstanceIndex = aInstanceIndex;
     vCategory = aCategories[uCatIndex];
     vDisplacement = length(aMbmMovement);
+    vLocalPosition = position;
 
     vec4 transformed = instanceMatrix * vec4(position, 1.0);
 
@@ -74,6 +57,7 @@ flat in uint vInstanceIndex;
 
 in float vDisplacement;
 in vec3 vNormal;
+in vec3 vLocalPosition;
 
 uniform sampler2DArray uGradeTexture;
 uniform int uGradeIndex;
@@ -81,6 +65,8 @@ uniform float uGradeMin;
 uniform float uGradeMax;
 uniform float uGradeMinLim;
 uniform float uGradeMaxLim;
+uniform vec3 uOutlineColor;
+uniform float uOutlineWidth;
 
 vec3 getCategoryColor() {
     uint category = vCategory;
@@ -151,6 +137,26 @@ vec3 applyLighting(vec3 color) {
     return color * lighting;
 }
 
+vec3 addOutline(vec3 baseColor) {
+    vec3 p = abs(vLocalPosition);
+
+    bool edgeZ =
+        p.x >= 0.5 - uOutlineWidth &&
+        p.y >= 0.5 - uOutlineWidth;
+
+    bool edgeY =
+        p.x >= 0.5 - uOutlineWidth &&
+        p.z >= 0.5 - uOutlineWidth;
+    
+    bool edgeX =
+        p.y >= 0.5 - uOutlineWidth &&
+        p.z >= 0.5 - uOutlineWidth;
+
+    bool isEdge = edgeX || edgeY || edgeZ;
+
+    return isEdge ? uOutlineColor : baseColor;
+}
+
 void main() {
     vec3 finalColor;
     
@@ -166,6 +172,7 @@ void main() {
     }
 
     finalColor = applyLighting(finalColor);
+    finalColor = addOutline(finalColor);
 
     outColor = vec4(finalColor, 1.0);
 }

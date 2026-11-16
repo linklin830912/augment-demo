@@ -32,6 +32,8 @@ export interface BoxInstanceUniforms {
   uColorDisp: { value: number };
   uIsMbm: { value: boolean };
   uMovementProgress: { value: number };
+  uOutlineColor: { value: THREE.Color };
+  uOutlineWidth: { value: number };
 }
 
 export class BoxInstanceLayer {
@@ -116,6 +118,8 @@ export class BoxInstanceLayer {
       uGradeMaxLim: { value: 100 },
       uIsMbm: { value: false },
       uMovementProgress: { value: 0 },
+      uOutlineColor: { value: new THREE.Color("white") },
+      uOutlineWidth: { value: 0.01 },
     };
 
     // Material
