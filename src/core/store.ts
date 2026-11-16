@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { createStore } from "zustand/vanilla";
 import {
   getAnalysisBounds,
@@ -53,19 +54,35 @@ function applySurfaceAndBoundaryVisibility(
 
 function applyAnalysisPlane(
   plane: PlaneControlLayer | null,
+  mbm: BoxInstanceLayer | null,
   mode: SurfaceMode,
   visible: boolean,
   position: { x: number; y: number; z: number },
 ): void {
-  if (!plane) return;
+  const xyz = new THREE.Vector3(position.x, position.y, position.z);
 
-  const bounds = getAnalysisBounds(mode);
+  if (plane) {
+    const bounds = getAnalysisBounds(mode);
 
-  plane.setBound(bounds.min, bounds.max);
-  plane.setX(position.x);
-  plane.setY(position.y);
-  plane.setZ(position.z);
-  plane.setVisible(visible);
+    plane.setBound(bounds.min, bounds.max);
+    plane.setX(position.x);
+    plane.setY(position.y);
+    plane.setZ(position.z);
+    plane.setVisible(visible);
+  }
+
+  mbm?.setPlaneController(visible, xyz);
+}
+
+function syncMbmPlaneController(
+  mbm: BoxInstanceLayer | null,
+  visible: boolean,
+  position: { x: number; y: number; z: number },
+): void {
+  mbm?.setPlaneController(
+    visible,
+    new THREE.Vector3(position.x, position.y, position.z),
+  );
 }
 
 export interface SceneState {
@@ -195,6 +212,7 @@ export function createSceneStore() {
       );
       applyAnalysisPlane(
         plane,
+        mbm,
         surfaceMode,
         showAnalysis,
         { x: analysisX, y: analysisY, z: analysisZ },
@@ -260,7 +278,14 @@ export function createSceneStore() {
     },
 
     setShowAnalysis: (visible) => {
-      get().layers.plane?.setVisible(visible);
+      const { layers, analysisX, analysisY, analysisZ } = get();
+
+      layers.plane?.setVisible(visible);
+      syncMbmPlaneController(layers.mbm, visible, {
+        x: analysisX,
+        y: analysisY,
+        z: analysisZ,
+      });
       set({ showAnalysis: visible });
     },
 
@@ -285,7 +310,13 @@ export function createSceneStore() {
         showBoundary,
         mode,
       );
-      applyAnalysisPlane(layers.plane, mode, showAnalysis, center);
+      applyAnalysisPlane(
+        layers.plane,
+        layers.mbm,
+        mode,
+        showAnalysis,
+        center,
+      );
 
       set({
         surfaceMode: mode,
@@ -296,20 +327,41 @@ export function createSceneStore() {
     },
 
     setAnalysisX: (value) => {
+      const { layers, analysisY, analysisZ, showAnalysis } = get();
       const next = Number.isFinite(value) ? value : get().analysisX;
-      get().layers.plane?.setX(next);
+
+      layers.plane?.setX(next);
+      syncMbmPlaneController(layers.mbm, showAnalysis, {
+        x: next,
+        y: analysisY,
+        z: analysisZ,
+      });
       set({ analysisX: next });
     },
 
     setAnalysisY: (value) => {
+      const { layers, analysisX, analysisZ, showAnalysis } = get();
       const next = Number.isFinite(value) ? value : get().analysisY;
-      get().layers.plane?.setY(next);
+
+      layers.plane?.setY(next);
+      syncMbmPlaneController(layers.mbm, showAnalysis, {
+        x: analysisX,
+        y: next,
+        z: analysisZ,
+      });
       set({ analysisY: next });
     },
 
     setAnalysisZ: (value) => {
+      const { layers, analysisX, analysisY, showAnalysis } = get();
       const next = Number.isFinite(value) ? value : get().analysisZ;
-      get().layers.plane?.setZ(next);
+
+      layers.plane?.setZ(next);
+      syncMbmPlaneController(layers.mbm, showAnalysis, {
+        x: analysisX,
+        y: analysisY,
+        z: next,
+      });
       set({ analysisZ: next });
     },
 

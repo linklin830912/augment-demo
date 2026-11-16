@@ -34,6 +34,8 @@ export interface BoxInstanceUniforms {
   uMovementProgress: { value: number };
   uOutlineColor: { value: THREE.Color };
   uOutlineWidth: { value: number };
+  uAllowAnalysis: { value: boolean };
+  uInPlane: { value: THREE.Vector3 };
 }
 
 export class BoxInstanceLayer {
@@ -120,6 +122,8 @@ export class BoxInstanceLayer {
       uMovementProgress: { value: 0 },
       uOutlineColor: { value: new THREE.Color("white") },
       uOutlineWidth: { value: 0.01 },
+      uAllowAnalysis: { value: false },
+      uInPlane: { value: new THREE.Vector3(0, 0, 0) },
     };
 
     // Material
@@ -229,31 +233,6 @@ export class BoxInstanceLayer {
     this.mesh.count = this.count;
   }
 
-  //   test(): void {
-  //     const textureData = this.gradeTexture.image.data as Float32Array;
-
-  //     const layerSize = GRADE_WIDTH * MAX_TEXTURE_HEIGHT;
-  //     const layerCount = textureData.length / layerSize;
-
-  //     for (let layer = 0; layer < layerCount; layer++) {
-  //       const start = layer * layerSize;
-  //       const end = start + layerSize;
-
-  //       const layerData = textureData.slice(start, end);
-
-  //       //   console.log(`Layer ${layer}:`, layerData);
-
-  //       console.log(
-  //         `Layer ${layer} as rows:`,
-  //         Array.from({ length: MAX_TEXTURE_HEIGHT }, (_, row) =>
-  //           Array.from(
-  //             layerData.slice(row * GRADE_WIDTH, (row + 1) * GRADE_WIDTH),
-  //           ),
-  //         ),
-  //       );
-  //     }
-  //   }
-
   // Category
   setCategoryIndex(index: number): void {
     this.uniforms.uCatIndex.value = index;
@@ -291,6 +270,13 @@ export class BoxInstanceLayer {
 
   setFilterByDisplacement(filterValue: number): void {
     this.uniforms.uFilterByDisplacement.value = Math.max(0, filterValue);
+  }
+
+  // allow plane controller
+  setPlaneController(isAllow: boolean, xyz: THREE.Vector3): void {
+    this.uniforms.uAllowAnalysis.value = isAllow;
+    console.log("!!!", xyz);
+    this.uniforms.uInPlane.value.copy(xyz);
   }
 
   // MBM attributes

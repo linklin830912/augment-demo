@@ -16,6 +16,7 @@ flat out uint vInstanceIndex;
 out float vDisplacement;
 out vec3 vNormal;
 out vec3 vLocalPosition;
+out vec3 vWorldPosition;
 
 void main() {
     vInstanceIndex = aInstanceIndex;
@@ -29,6 +30,8 @@ void main() {
     if (uIsMbm) {
         transformed.xyz += aMbmMovement * uMovementProgress;
     }
+
+    vWorldPosition = (modelMatrix * transformed).xyz;
 
     mat3 normalMatrix = transpose(
         inverse(mat3(modelViewMatrix * instanceMatrix))
@@ -46,18 +49,12 @@ precision highp int;
 
 layout(location = 0) out vec4 outColor;
 
-uniform int uColorDisp;
-uniform float uFilterByDisplacement;
-
-// Category
 flat in uint vCategory;
-
-// Grade
 flat in uint vInstanceIndex;
-
 in float vDisplacement;
 in vec3 vNormal;
 in vec3 vLocalPosition;
+in vec3 vWorldPosition;
 
 uniform sampler2DArray uGradeTexture;
 uniform int uGradeIndex;
@@ -67,6 +64,10 @@ uniform float uGradeMinLim;
 uniform float uGradeMaxLim;
 uniform vec3 uOutlineColor;
 uniform float uOutlineWidth;
+uniform int uColorDisp;
+uniform float uFilterByDisplacement;
+uniform bool uAllowAnalysis;
+uniform vec3 uInPlane;
 
 vec3 getCategoryColor() {
     uint category = vCategory;
@@ -163,7 +164,16 @@ void main() {
     if (vDisplacement < uFilterByDisplacement) {
         discard;
     }
-        
+
+    if (uAllowAnalysis) {
+        if (
+            vWorldPosition.x > uInPlane.x &&
+            vWorldPosition.y > uInPlane.y &&
+            vWorldPosition.z > uInPlane.z
+        ) {
+            discard;
+        }
+    }        
 
     if (uColorDisp == 0) {
         finalColor = getCategoryColor();
