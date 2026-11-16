@@ -1,59 +1,71 @@
 import * as THREE from "three";
+import type { ViewType } from "../render/ViewportRenderer";
 
-export function setupCamera(
+const CAMERA_CONFIG = {
+  orthographicDistance: 1000,
+  perspectiveOffset: new THREE.Vector3(150, 150, 150),
+  orthographicFrustumSize: 100,
+};
+
+export function setupOrthographicCamera(
+  target: THREE.Vector3,
+  type: ViewType,
+): THREE.OrthographicCamera {
+  const size = CAMERA_CONFIG.orthographicFrustumSize;
+
+  const camera = new THREE.OrthographicCamera(
+    -size,
+    size,
+    size,
+    -size,
+    0.1,
+    10000,
+  );
+
+  const distance = CAMERA_CONFIG.orthographicDistance;
+
+  switch (type) {
+    case "xy":
+      // Looking down the Z axis
+      camera.up.set(0, 1, 0);
+      camera.position.set(target.x, target.y, target.z + distance);
+      break;
+
+    case "yz":
+      // Looking along the X axis
+      camera.up.set(0, 0, 1);
+      camera.position.set(target.x + distance, target.y, target.z);
+      break;
+
+    case "xz":
+      // Looking along the Y axis
+      camera.up.set(0, 0, 1);
+      camera.position.set(target.x, target.y - distance, target.z);
+      break;
+  }
+
+  camera.lookAt(target);
+  return camera;
+}
+
+export function setupPerspectiveCamera(
   width: number,
   height: number,
   target: THREE.Vector3,
-) {
+): THREE.PerspectiveCamera {
   const perspective = new THREE.PerspectiveCamera(
     60,
     width / height,
     0.1,
     100000,
   );
+
   // Mining coordinates: X, Y, Z (Z is vertical)
   perspective.up.set(0, 0, 1);
-  perspective.position.set(target.x + 150, target.y + 150, target.z + 150);
+
+  perspective.position.copy(target).add(CAMERA_CONFIG.perspectiveOffset);
+
   perspective.lookAt(target);
 
-  const xyCamera = new THREE.OrthographicCamera(
-    -100,
-    100,
-    100,
-    -100,
-    0.1,
-    10000,
-  );
-
-  xyCamera.up.set(0, 1, 0);
-  xyCamera.position.set(0, 0, 1000);
-  xyCamera.lookAt(target);
-
-  const yzCamera = new THREE.OrthographicCamera(
-    -100,
-    100,
-    100,
-    -100,
-    0.1,
-    10000,
-  );
-
-  yzCamera.up.set(0, 0, 1);
-  yzCamera.position.set(1000, 0, 0);
-  yzCamera.lookAt(target);
-
-  const xzCamera = new THREE.OrthographicCamera(
-    -100,
-    100,
-    100,
-    -100,
-    0.1,
-    10000,
-  );
-
-  xzCamera.up.set(0, 0, 1);
-  xzCamera.position.set(0, 1000, 0);
-  xzCamera.lookAt(target);
-
-  return { perspective, xy: xyCamera, yz: yzCamera, xz: xzCamera };
+  return perspective;
 }

@@ -275,7 +275,6 @@ export class BoxInstanceLayer {
   // allow plane controller
   setPlaneController(isAllow: boolean, xyz: THREE.Vector3): void {
     this.uniforms.uAllowAnalysis.value = isAllow;
-    console.log("!!!", xyz);
     this.uniforms.uInPlane.value.copy(xyz);
   }
 

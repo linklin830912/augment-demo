@@ -1,68 +1,65 @@
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-
 import { BoxInstanceLayer } from "./layers/instance/BoxInstnaceLayer";
 import { mBMDataToBox } from "./layers/converter/mBMDataToBox";
-import type { MbmData } from "../services/type";
+import type { MbmData, SurfaceData } from "../services/type";
 import { stream } from "../services/stream";
+import { surfaceDataToMesh } from "./layers/converter/surfaceDataToMesh";
 import { MeshInstanceLayer } from "./layers/instance/MeshInstnaceLayer";
 import { getBlastHoles, getPreString, getPstString } from "../services/api";
 import { createSceneStore } from "./store";
 import { PipeInstanceLayer } from "./layers/instance/PipeInstanceLayer";
 import { blastHoleDataToPipe } from "./layers/converter/blastHoleDataToPipe";
 import { LineInstanceLayer } from "./layers/instance/LineInstnaceLayer";
-import { stringDataToPosition } from "./layers/converter/stringDataToPosition";
 import { PlaneControlLayer } from "./layers/control/PlaneControlLayer";
 import { getAnalysisBounds } from "./constants/analysisBounds";
 import { ViewportRenderer } from "./render/ViewportRenderer";
-import { setupCamera } from "./camera/setupCamera";
+import { stringDataToPosition } from "./layers/converter/stringDataToPosition";
+import { createViewportStore } from "./viewportStore";
 
 export class Engine {
   readonly sceneStore = createSceneStore();
+  readonly viewportStore = createViewportStore();
   readonly scene: THREE.Scene;
-  readonly camera: THREE.PerspectiveCamera;
-  readonly renderer: THREE.WebGLRenderer;
-  readonly controls: OrbitControls;
 
-  private viewport: ViewportRenderer;
-  private container: HTMLElement;
+  readonly viewportMain: ViewportRenderer;
+  readonly viewport0: ViewportRenderer;
+  readonly viewport1: ViewportRenderer;
+  readonly viewport2: ViewportRenderer;
 
   private animationFrameId: number | null = null;
-  private resizeObserver: ResizeObserver;
-
   private disposed = false;
 
-  constructor(container: HTMLElement) {
-    this.container = container;
-
+  constructor(
+    containerMain: HTMLElement,
+    container0: HTMLElement,
+    container1: HTMLElement,
+    container2: HTMLElement,
+  ) {
     // Scene
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x20242a);
 
-    // Camera
-    const width = container.clientWidth || 1;
-    const height = container.clientHeight || 1;
+    // Viewports
+    this.viewportMain = new ViewportRenderer(
+      this.scene,
+      containerMain,
+      "perspective",
+    );
 
-    const target = new THREE.Vector3(567.65, 206.27, 40);
-    const cameras = setupCamera(width, height, target);
+    this.viewport0 = new ViewportRenderer(this.scene, container0, "xy");
 
-    this.camera = cameras.perspective;
+    this.viewport1 = new ViewportRenderer(this.scene, container1, "yz");
 
-    // Renderer
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: "high-performance",
+    this.viewport2 = new ViewportRenderer(this.scene, container2, "xz");
+
+    this.viewportStore.getState().setViewports({
+      main: this.viewportMain,
+      "0": this.viewport0,
+      "1": this.viewport1,
+      "2": this.viewport2,
     });
 
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(width, height);
-
-    container.appendChild(this.renderer.domElement);
-
-    // Multiple viewport renderer
-    this.viewport = new ViewportRenderer(this.renderer, this.scene, cameras);
-
-    // Basic lighting
+    // Lighting
     const ambientLight = new THREE.AmbientLight(0xffffff, 1);
     this.scene.add(ambientLight);
 
@@ -70,38 +67,16 @@ export class Engine {
     directionalLight.position.set(100, 100, 200);
     this.scene.add(directionalLight);
 
-    // Camera controls
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-
-    this.controls.target.copy(target);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
-
-    this.controls.enableRotate = true;
-    this.controls.enableZoom = true;
-    this.controls.enablePan = true;
-
-    this.controls.screenSpacePanning = true;
-
-    this.controls.update();
-
-    // Resize handling
-    this.resizeObserver = new ResizeObserver(() => {
-      this.resize();
-    });
-
-    this.resizeObserver.observe(container);
-
     // Start rendering
     this.animate();
   }
 
-  async initialize(
-    isDisposed: () => boolean = () => this.disposed,
-  ): Promise<void> {
-    if (isDisposed()) return;
+  async initialize(isDisposed: () => boolean): Promise<void> {
+    const shouldStop = (): boolean => this.disposed || isDisposed();
 
-    // Create layers
+    if (shouldStop()) return;
+
+    // Layers
     const preSurfaceLayer = new MeshInstanceLayer(
       this.scene,
       new THREE.Color("#A9825A"),
@@ -126,7 +101,6 @@ export class Engine {
 
     const blastHoleLayer = new PipeInstanceLayer(this.scene);
 
-    // Analysis planes
     const { surfaceMode } = this.sceneStore.getState();
     const analysisBounds = getAnalysisBounds(surfaceMode);
 
@@ -136,7 +110,8 @@ export class Engine {
       analysisBounds.max,
     );
 
-    // Register layers
+    if (shouldStop()) return;
+
     this.sceneStore.getState().setLayers({
       preSurface: preSurfaceLayer,
       mbm: mbmLayer,
@@ -147,12 +122,13 @@ export class Engine {
       plane: planeLayer,
     });
 
-    // Load data
+    this.viewportStore.getState().setIsStreaming(true);
+
     await Promise.all([
       (async () => {
         const data = await getBlastHoles();
 
-        if (isDisposed()) return;
+        if (shouldStop()) return;
 
         blastHoleLayer.addData(blastHoleDataToPipe(data));
       })(),
@@ -160,7 +136,7 @@ export class Engine {
       (async () => {
         const data = await getPreString();
 
-        if (isDisposed()) return;
+        if (shouldStop()) return;
 
         preStringLayer.addData(stringDataToPosition(data));
       })(),
@@ -168,39 +144,40 @@ export class Engine {
       (async () => {
         const data = await getPstString();
 
-        if (isDisposed()) return;
+        if (shouldStop()) return;
 
         pstStringLayer.addData(stringDataToPosition(data));
       })(),
 
       stream<MbmData>({
         url: "/data/output/1_mbm.csv",
-
         onChunk: (rows) => {
-          if (isDisposed()) return;
+          if (shouldStop()) return;
 
           mbmLayer.addData(mBMDataToBox(rows));
         },
       }),
 
-      // Pre-surface streaming
-      // stream<SurfaceData>({
-      //   url: "/data/input/1_pre_surface.csv",
-      //   onChunk: (rows, total) => {
-      //     if (isDisposed()) return;
-      //     preSurfaceLayer.addData(surfaceDataToMesh(rows, total));
-      //   },
-      // }),
+      stream<SurfaceData>({
+        url: "/data/input/1_pre_surface.csv",
+        onChunk: (rows, total) => {
+          if (shouldStop()) return;
 
-      // Post-surface streaming
-      // stream<SurfaceData>({
-      //   url: "/data/input/1_pst_surface.csv",
-      //   onChunk: (rows, total) => {
-      //     if (isDisposed()) return;
-      //     pstSurfaceLayer.addData(surfaceDataToMesh(rows, total));
-      //   },
-      // }),
+          preSurfaceLayer.addData(surfaceDataToMesh(rows, total));
+        },
+      }),
+
+      stream<SurfaceData>({
+        url: "/data/input/1_pst_surface.csv",
+        onChunk: (rows, total) => {
+          if (shouldStop()) return;
+
+          pstSurfaceLayer.addData(surfaceDataToMesh(rows, total));
+        },
+      }),
     ]);
+
+    this.viewportStore.getState().setIsStreaming(false);
   }
 
   private animate = (): void => {
@@ -208,27 +185,11 @@ export class Engine {
 
     this.animationFrameId = requestAnimationFrame(this.animate);
 
-    this.controls.update();
-
-    this.viewport.render();
+    this.viewportMain.render();
+    this.viewport0.render();
+    this.viewport1.render();
+    this.viewport2.render();
   };
-
-  private resize(): void {
-    if (this.disposed) return;
-
-    const width = this.container.clientWidth;
-    const height = this.container.clientHeight;
-
-    if (width === 0 || height === 0) return;
-
-    this.renderer.setSize(width, height);
-
-    this.viewport.resize(width, height);
-  }
-
-  setHideSatelliteViewport(hide: boolean): void {
-    this.viewport.setHideSatelliteViewport(hide);
-  }
 
   dispose(): void {
     if (this.disposed) return;
@@ -240,12 +201,13 @@ export class Engine {
       this.animationFrameId = null;
     }
 
-    this.resizeObserver.disconnect();
-
-    this.controls.dispose();
-
+    // Dispose scene geometry and materials.
     this.scene.traverse((object) => {
-      if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+      if (
+        object instanceof THREE.Mesh ||
+        object instanceof THREE.Line ||
+        object instanceof THREE.Points
+      ) {
         object.geometry.dispose();
 
         const materials = Array.isArray(object.material)
@@ -256,7 +218,10 @@ export class Engine {
       }
     });
 
-    this.renderer.dispose();
-    this.renderer.domElement.remove();
+    // Dispose each viewport and its WebGL renderer.
+    this.viewportMain.dispose();
+    this.viewport0.dispose();
+    this.viewport1.dispose();
+    this.viewport2.dispose();
   }
 }

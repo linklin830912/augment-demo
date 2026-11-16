@@ -146,7 +146,7 @@ export function createSceneStore() {
     showSurfaceAndBoundary: true,
     showSurface: true,
     showBoundary: true,
-    showAnalysis: true,
+    showAnalysis: false,
     surfaceMode: DEFAULT_SURFACE_MODE,
     analysisX: DEFAULT_ANALYSIS_CENTER.x,
     analysisY: DEFAULT_ANALYSIS_CENTER.y,

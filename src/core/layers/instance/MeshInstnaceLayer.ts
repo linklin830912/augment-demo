@@ -20,6 +20,7 @@ export class MeshInstanceLayer {
     });
 
     this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh.frustumCulled = false;
 
     scene.add(this.mesh);
   }

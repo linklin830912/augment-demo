@@ -1,128 +1,161 @@
 import * as THREE from "three";
+import {
+  setupOrthographicCamera,
+  setupPerspectiveCamera,
+} from "../camera/setupCamera";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+export type ViewType = "xy" | "yz" | "xz" | "perspective";
 
 export class ViewportRenderer {
-  private renderer: THREE.WebGLRenderer;
+  readonly renderer: THREE.WebGLRenderer;
+
   private scene: THREE.Scene;
+  private container: HTMLElement;
 
-  private perspectiveCamera: THREE.PerspectiveCamera;
-  private xyCamera: THREE.OrthographicCamera;
-  private yzCamera: THREE.OrthographicCamera;
-  private xzCamera: THREE.OrthographicCamera;
+  private width: number;
+  private height: number;
 
-  private sideWidth = 0.25;
-  private gap = 8;
-  private hideSatelliteViewport = false;
+  private camera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
+  private controls: OrbitControls;
+  private resizeObserver: ResizeObserver;
+  private viewType: ViewType;
+  private readonly target: THREE.Vector3;
+  private disposed: boolean = false;
 
-  constructor(
-    renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
-    cameras: {
-      perspective: THREE.PerspectiveCamera;
-      xy: THREE.OrthographicCamera;
-      yz: THREE.OrthographicCamera;
-      xz: THREE.OrthographicCamera;
-    },
-  ) {
-    this.renderer = renderer;
+  //   private isRenderAllowed: boolean = true;
+  private dirty: boolean = true;
+  private isStreaming: boolean = true;
+
+  constructor(scene: THREE.Scene, container: HTMLElement, viewType: ViewType) {
     this.scene = scene;
+    this.container = container;
+    this.viewType = viewType;
 
-    this.perspectiveCamera = cameras.perspective;
-    this.xyCamera = cameras.xy;
-    this.yzCamera = cameras.yz;
-    this.xzCamera = cameras.xz;
+    this.width = container.clientWidth || 1;
+    this.height = container.clientHeight || 1;
+
+    this.target = new THREE.Vector3(567.65, 206.27, 40);
+
+    // Camera
+    this.camera =
+      viewType === "perspective"
+        ? setupPerspectiveCamera(this.width, this.height, this.target)
+        : setupOrthographicCamera(this.target, viewType);
+
+    // Renderer
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: "high-performance",
+    });
+
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(this.width, this.height);
+
+    this.renderer.domElement.style.display = "block";
+    this.container.appendChild(this.renderer.domElement);
+
+    // Camera controls
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+
+    this.controls.target.copy(this.target);
+
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+
+    // Keep orthographic views fixed to their respective planes.
+    this.controls.enableRotate = viewType === "perspective";
+
+    this.controls.enableZoom = true;
+    this.controls.enablePan = true;
+    this.controls.screenSpacePanning = true;
+    this.controls.addEventListener("change", () => {
+      this.dirty = true;
+    });
+
+    this.controls.update();
+
+    // Resize handling
+    this.resizeObserver = new ResizeObserver(() => {
+      this.resize();
+    });
+
+    this.resizeObserver.observe(this.container);
+  }
+
+  setIsRenderAllowed(isAllow: boolean) {
+    this.dirty = isAllow;
+  }
+
+  setIsStreaming(streaming: boolean) {
+    this.isStreaming = streaming;
   }
 
   render(): void {
-    const canvas = this.renderer.domElement;
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
+    if (!this.isStreaming) {
+      if (!this.dirty) return;
+      this.dirty = false;
+    }
 
-    if (width === 0 || height === 0) return;
-
-    this.renderer.setScissorTest(true);
-
-    // Main perspective viewport occupies the full canvas
-    this.renderer.setViewport(0, 0, width, height);
-    this.renderer.setScissor(0, 0, width, height);
-
-    this.renderer.setClearColor(0x202020, 1);
-    this.renderer.clear(true, true, true);
-
-    this.perspectiveCamera.aspect = width / height;
-    this.perspectiveCamera.updateProjectionMatrix();
-
-    this.renderer.render(this.scene, this.perspectiveCamera);
-
-    // Render only the main viewport
-    if (this.hideSatelliteViewport) {
-      this.renderer.setScissorTest(false);
+    if (this.disposed || this.width === 0 || this.height === 0) {
       return;
     }
 
-    const sideWidth = Math.floor(width * this.sideWidth);
-    const viewportWidth = sideWidth;
-    const viewportHeight = Math.floor((height - this.gap * 4) / 3);
+    // Required for OrbitControls damping.
+    this.controls.update();
 
-    const right = width - sideWidth - this.gap;
-
-    const viewports = [
-      {
-        camera: this.xyCamera,
-        y: height - viewportHeight - this.gap,
-      },
-      {
-        camera: this.yzCamera,
-        y: height - viewportHeight * 2 - this.gap * 2,
-      },
-      {
-        camera: this.xzCamera,
-        y: this.gap,
-      },
-    ];
-
-    for (const viewport of viewports) {
-      const { camera, y } = viewport;
-
-      const x = right;
-
-      // Convert top-origin CSS coordinates to WebGL bottom-origin
-      const glY = height - y - viewportHeight;
-
-      this.renderer.setViewport(x, glY, viewportWidth, viewportHeight);
-
-      this.renderer.setScissor(x, glY, viewportWidth, viewportHeight);
-
-      // Update orthographic camera dimensions
-      camera.left = -viewportWidth / 2;
-      camera.right = viewportWidth / 2;
-      camera.top = viewportHeight / 2;
-      camera.bottom = -viewportHeight / 2;
-
-      camera.updateProjectionMatrix();
-
-      this.renderer.clearDepth();
-      this.renderer.render(this.scene, camera);
-    }
-
+    this.renderer.setViewport(0, 0, this.width, this.height);
     this.renderer.setScissorTest(false);
+
+    // The scene background is used to clear the canvas.
+    this.renderer.render(this.scene, this.camera);
   }
 
-  resize(width: number, height: number): void {
+  private resize(): void {
+    if (this.disposed) return;
+
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+
     if (width === 0 || height === 0) return;
 
-    this.perspectiveCamera.aspect = width / height;
-    this.perspectiveCamera.updateProjectionMatrix();
+    this.width = width;
+    this.height = height;
+
+    this.renderer.setSize(width, height);
+
+    if (this.camera instanceof THREE.PerspectiveCamera) {
+      this.camera.aspect = width / height;
+      this.camera.updateProjectionMatrix();
+      return;
+    }
+
+    // Preserve the orthographic camera's vertical world-space range.
+    const aspect = width / height;
+
+    const frustumHeight = this.camera.top - this.camera.bottom;
+    const frustumCenterY = (this.camera.top + this.camera.bottom) / 2;
+    const frustumCenterX = (this.camera.left + this.camera.right) / 2;
+
+    const frustumWidth = frustumHeight * aspect;
+
+    this.camera.left = frustumCenterX - frustumWidth / 2;
+    this.camera.right = frustumCenterX + frustumWidth / 2;
+    this.camera.top = frustumCenterY + frustumHeight / 2;
+    this.camera.bottom = frustumCenterY - frustumHeight / 2;
+
+    this.camera.updateProjectionMatrix();
   }
 
-  setHideSatelliteViewport(hide: boolean): void {
-    this.hideSatelliteViewport = hide;
-  }
+  dispose(): void {
+    if (this.disposed) return;
 
-  setSideWidth(width: number): void {
-    this.sideWidth = THREE.MathUtils.clamp(width, 0.15, 0.5);
-  }
+    this.disposed = true;
 
-  setGap(gap: number): void {
-    this.gap = Math.max(0, gap);
+    this.resizeObserver.disconnect();
+    this.controls.dispose();
+
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
   }
 }
