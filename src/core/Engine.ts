@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { createTest } from "./test";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BoxInstanceLayer } from "./layers/instance/BoxInstnaceLayer";
 import { mBMDataToBox } from "./layers/converter/mBMDataToBox";
@@ -7,11 +6,12 @@ import type { MbmData, SurfaceData } from "../services/type";
 import { stream } from "../services/stream";
 import { surfaceDataToMesh } from "./layers/converter/surfaceDataToMesh";
 import { MeshInstanceLayer } from "./layers/instance/MeshInstnaceLayer";
-import { getBlastHoles, getPreSurface } from "../services/api";
-import { createMeshLayer } from "./layers/createMeshLayer";
+import { getBlastHoles, getPreString, getPstString } from "../services/api";
 import { createSceneStore } from "./store";
 import { PipeInstanceLayer } from "./layers/instance/PipeInstanceLayer";
 import { blastHoleDataToPipe } from "./layers/converter/blastHoleDataToPipe";
+import { LineInstanceLayer } from "./layers/instance/LineInstnaceLayer";
+import { stringDataToPosition } from "./layers/stringDataToPosition";
 
 export class Engine {
   readonly sceneStore = createSceneStore();
@@ -59,14 +59,14 @@ export class Engine {
 
     container.appendChild(this.renderer.domElement);
 
-    // // Basic lighting
-    // const ambientLight = new THREE.AmbientLight(0xffffff, 1);
-    // this.scene.add(ambientLight);
+    // Basic lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1);
+    this.scene.add(ambientLight);
 
-    // const directionalLight = new THREE.DirectionalLight(0xffffff, 2);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 2);
 
-    // directionalLight.position.set(100, 100, 200);
-    // this.scene.add(directionalLight);
+    directionalLight.position.set(100, 100, 200);
+    this.scene.add(directionalLight);
 
     // Camera controls
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -95,8 +95,6 @@ export class Engine {
   }
 
   async initialize(isDisposed: () => boolean): Promise<void> {
-    createTest(this.scene);
-
     if (isDisposed()) return;
 
     const preSurfaceLayer = new MeshInstanceLayer(
@@ -105,7 +103,16 @@ export class Engine {
     );
 
     const mbmLayer = new BoxInstanceLayer(this.scene, 394017);
-    this.sceneStore.getState().setMbmLayer(mbmLayer);
+
+    const preStringLayer = new LineInstanceLayer(
+      this.scene,
+      new THREE.Color("red"),
+    );
+
+    const pstStringLayer = new LineInstanceLayer(
+      this.scene,
+      new THREE.Color("red"),
+    );
 
     const pstSurfaceLayer = new MeshInstanceLayer(
       this.scene,
@@ -114,31 +121,50 @@ export class Engine {
 
     const blastHoleLayer = new PipeInstanceLayer(this.scene);
 
-    const [blastHoleData] = await Promise.all([
-      getBlastHoles(),
+    this.sceneStore.getState().setLayers({
+      preSurface: preSurfaceLayer,
+      mbm: mbmLayer,
+      pstSurface: pstSurfaceLayer,
+      blastHole: blastHoleLayer,
+      preString: preStringLayer,
+      pstString: pstStringLayer,
+    });
+
+    await Promise.all([
+      (async () => {
+        const data = await getBlastHoles();
+        blastHoleLayer.addData(blastHoleDataToPipe(data));
+        return data;
+      })(),
+      (async () => {
+        const data = await getPreString();
+        preStringLayer.addData(stringDataToPosition(data));
+        return data;
+      })(),
+      (async () => {
+        const data = await getPstString();
+        pstStringLayer.addData(stringDataToPosition(data));
+        return data;
+      })(),
       stream<MbmData>({
         url: "/data/output/1_mbm.csv",
         onChunk: (rows) => {
           mbmLayer.addData(mBMDataToBox(rows));
         },
       }),
-      // stream<SurfaceData>({
-      //   url: "/data/input/1_pre_surface.csv",
-      //   onChunk: (rows, total) => {
-      //     preSurfaceLayer.addData(surfaceDataToMesh(rows, total));
-      //   },
-      // }),
-      // stream<SurfaceData>({
-      //   url: "/data/input/1_pst_surface.csv",
-      //   onChunk: (rows, total) => {
-      //     pstSurfaceLayer.addData(surfaceDataToMesh(rows, total));
-      //   },
-      // }),
+      stream<SurfaceData>({
+        url: "/data/input/1_pre_surface.csv",
+        onChunk: (rows, total) => {
+          preSurfaceLayer.addData(surfaceDataToMesh(rows, total));
+        },
+      }),
+      stream<SurfaceData>({
+        url: "/data/input/1_pst_surface.csv",
+        onChunk: (rows, total) => {
+          pstSurfaceLayer.addData(surfaceDataToMesh(rows, total));
+        },
+      }),
     ]);
-
-    blastHoleLayer.addData(blastHoleDataToPipe(blastHoleData));
-
-    // mbmLayer.test();
   }
 
   private animate = (): void => {

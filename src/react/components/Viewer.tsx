@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Engine } from "../../core/Engine";
+import { useSceneStore } from "../hooks/useSceneStore";
+import { LayerPanel } from "./LayerPanel";
 import { MbmPanel } from "./MbmPanel";
+import { StringPanel } from "./StringPanel";
+import { SurfacePanel } from "./SurfacePanel";
 
 import "./Viewer.css";
 
@@ -30,7 +34,34 @@ export default function Viewer() {
   return (
     <div className="viewer">
       <div ref={containerRef} className="viewer__canvas" />
-      {engine && <MbmPanel sceneStore={engine.sceneStore} />}
+      {engine && <ViewerPanels sceneStore={engine.sceneStore} />}
+    </div>
+  );
+}
+
+function ViewerPanels({
+  sceneStore,
+}: {
+  sceneStore: Engine["sceneStore"];
+}) {
+  const showSurface = useSceneStore(sceneStore, (state) => state.showSurface);
+
+  const showBoundary = useSceneStore(
+    sceneStore,
+    (state) => state.showBoundary,
+  );
+
+  const mbmVisible = useSceneStore(
+    sceneStore,
+    (state) => state.layerVisibility.mbm,
+  );
+
+  return (
+    <div className="viewer__panels">
+      <LayerPanel sceneStore={sceneStore} />
+      {showSurface ? <SurfacePanel sceneStore={sceneStore} /> : null}
+      {showBoundary ? <StringPanel sceneStore={sceneStore} /> : null}
+      {mbmVisible ? <MbmPanel sceneStore={sceneStore} /> : null}
     </div>
   );
 }

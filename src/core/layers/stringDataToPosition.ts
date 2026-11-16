@@ -1,12 +1,6 @@
 import type { StringData } from "../../services/type";
-import * as THREE from "three";
-import { LineInstanceLayer } from "./instance/LineInstnaceLayer";
 
-export function createStringLayer(
-  scene: THREE.Scene,
-  raw: StringData[],
-  color: THREE.Color,
-): LineInstanceLayer {
+export function stringDataToPosition(raw: StringData[]): Float32Array {
   const data = new Float32Array(raw.length * 3);
 
   for (let i = 0; i < raw.length; i++) {
@@ -17,5 +11,5 @@ export function createStringLayer(
     data[offset + 2] = raw[i].Z;
   }
 
-  return new LineInstanceLayer(scene, data, color);
+  return data;
 }
