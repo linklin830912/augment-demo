@@ -1,0 +1,68 @@
+.surface-boundary-panel {
+  pointer-events: auto;
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  width: 190px;
+  padding: 14px;
+
+  color: #e5e7eb;
+  background: rgba(30, 32, 36, 0.96);
+  border: 1px solid #41444b;
+  border-radius: 8px;
+
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  font-family: Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+.surface-boundary-panel *,
+.surface-boundary-panel *::before,
+.surface-boundary-panel *::after {
+  box-sizing: border-box;
+}
+
+.surface-boundary-panel__header {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.surface-boundary-panel__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.surface-boundary-panel__subtitle {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.surface-boundary-panel__checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.surface-boundary-panel__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+}
+
+.surface-boundary-panel__check input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #2563eb;
+  cursor: pointer;
+}

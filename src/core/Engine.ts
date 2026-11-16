@@ -12,6 +12,8 @@ import { PipeInstanceLayer } from "./layers/instance/PipeInstanceLayer";
 import { blastHoleDataToPipe } from "./layers/converter/blastHoleDataToPipe";
 import { LineInstanceLayer } from "./layers/instance/LineInstnaceLayer";
 import { stringDataToPosition } from "./layers/converter/stringDataToPosition";
+import { PlaneControlLayer } from "./layers/control/PlaneControlLayer";
+import { getAnalysisBounds } from "./constants/analysisBounds";
 
 export class Engine {
   readonly sceneStore = createSceneStore();
@@ -121,6 +123,14 @@ export class Engine {
 
     const blastHoleLayer = new PipeInstanceLayer(this.scene);
 
+    const { surfaceMode } = this.sceneStore.getState();
+    const analysisBounds = getAnalysisBounds(surfaceMode);
+    const planeLayer = new PlaneControlLayer(
+      this.scene,
+      analysisBounds.min,
+      analysisBounds.max,
+    );
+
     this.sceneStore.getState().setLayers({
       preSurface: preSurfaceLayer,
       mbm: mbmLayer,
@@ -128,6 +138,7 @@ export class Engine {
       blastHole: blastHoleLayer,
       preString: preStringLayer,
       pstString: pstStringLayer,
+      plane: planeLayer,
     });
 
     await Promise.all([

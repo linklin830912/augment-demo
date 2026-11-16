@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Engine } from "../../core/Engine";
 import { useSceneStore } from "../hooks/useSceneStore";
+import { AnalysisPanel } from "./AnalysisPanel";
 import { LayerPanel } from "./LayerPanel";
 import { MbmPanel } from "./MbmPanel";
-import { StringPanel } from "./StringPanel";
-import { SurfacePanel } from "./SurfacePanel";
+import { SurfaceBoundaryPanel } from "./SurfaceBoundaryPanel";
 
 import "./Viewer.css";
 
@@ -44,11 +44,14 @@ function ViewerPanels({
 }: {
   sceneStore: Engine["sceneStore"];
 }) {
-  const showSurface = useSceneStore(sceneStore, (state) => state.showSurface);
-
-  const showBoundary = useSceneStore(
+  const showSurfaceAndBoundary = useSceneStore(
     sceneStore,
-    (state) => state.showBoundary,
+    (state) => state.showSurfaceAndBoundary,
+  );
+
+  const showAnalysis = useSceneStore(
+    sceneStore,
+    (state) => state.showAnalysis,
   );
 
   const mbmVisible = useSceneStore(
@@ -61,8 +64,10 @@ function ViewerPanels({
       <LayerPanel sceneStore={sceneStore} />
 
       <div className="viewer__panels-scroll">
-        {showSurface ? <SurfacePanel sceneStore={sceneStore} /> : null}
-        {showBoundary ? <StringPanel sceneStore={sceneStore} /> : null}
+        {showSurfaceAndBoundary ? (
+          <SurfaceBoundaryPanel sceneStore={sceneStore} />
+        ) : null}
+        {showAnalysis ? <AnalysisPanel sceneStore={sceneStore} /> : null}
         {mbmVisible ? <MbmPanel sceneStore={sceneStore} /> : null}
       </div>
     </div>

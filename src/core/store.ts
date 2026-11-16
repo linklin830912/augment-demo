@@ -1,5 +1,10 @@
 import { createStore } from "zustand/vanilla";
+import {
+  getAnalysisBounds,
+  getAnalysisCenter,
+} from "./constants/analysisBounds";
 import { GRADE_RANGES } from "./layers/converter/mBMDataToBox";
+import type { PlaneControlLayer } from "./layers/control/PlaneControlLayer";
 import type { BoxInstanceLayer } from "./layers/instance/BoxInstnaceLayer";
 import type { LineInstanceLayer } from "./layers/instance/LineInstnaceLayer";
 import type { MeshInstanceLayer } from "./layers/instance/MeshInstnaceLayer";
@@ -7,13 +12,14 @@ import type { PipeInstanceLayer } from "./layers/instance/PipeInstanceLayer";
 
 export type MbmColorDisplayMode = 0 | 1;
 export type SurfaceMode = "pre" | "pst";
-export type BoundaryMode = "pre" | "pst";
 export type LayerId = "mbm" | "blastHole";
 
 export type LayerVisibility = Record<LayerId, boolean>;
 
 const DEFAULT_GRADE_INDEX = 1;
 const DEFAULT_GRADE_RANGE = GRADE_RANGES[DEFAULT_GRADE_INDEX];
+const DEFAULT_SURFACE_MODE: SurfaceMode = "pre";
+const DEFAULT_ANALYSIS_CENTER = getAnalysisCenter(DEFAULT_SURFACE_MODE);
 
 const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
   mbm: true,
@@ -27,39 +33,52 @@ export interface SceneLayers {
   blastHole: PipeInstanceLayer | null;
   preString: LineInstanceLayer | null;
   pstString: LineInstanceLayer | null;
+  plane: PlaneControlLayer | null;
 }
 
-function applySurfaceVisibility(
+function applySurfaceAndBoundaryVisibility(
   layers: SceneLayers,
+  enabled: boolean,
   showSurface: boolean,
-  surfaceMode: SurfaceMode,
+  showBoundary: boolean,
+  mode: SurfaceMode,
 ): void {
-  const showPre = showSurface && surfaceMode === "pre";
-  const showPst = showSurface && surfaceMode === "pst";
+  const isPre = mode === "pre";
 
-  layers.preSurface?.setVisible(showPre);
-  layers.pstSurface?.setVisible(showPst);
+  layers.preSurface?.setVisible(enabled && showSurface && isPre);
+  layers.pstSurface?.setVisible(enabled && showSurface && !isPre);
+  layers.preString?.setVisible(enabled && showBoundary && isPre);
+  layers.pstString?.setVisible(enabled && showBoundary && !isPre);
 }
 
-function applyBoundaryVisibility(
-  layers: SceneLayers,
-  showBoundary: boolean,
-  boundaryMode: BoundaryMode,
+function applyAnalysisPlane(
+  plane: PlaneControlLayer | null,
+  mode: SurfaceMode,
+  visible: boolean,
+  position: { x: number; y: number; z: number },
 ): void {
-  const showPre = showBoundary && boundaryMode === "pre";
-  const showPst = showBoundary && boundaryMode === "pst";
+  if (!plane) return;
 
-  layers.preString?.setVisible(showPre);
-  layers.pstString?.setVisible(showPst);
+  const bounds = getAnalysisBounds(mode);
+
+  plane.setBound(bounds.min, bounds.max);
+  plane.setX(position.x);
+  plane.setY(position.y);
+  plane.setZ(position.z);
+  plane.setVisible(visible);
 }
 
 export interface SceneState {
   layers: SceneLayers;
   layerVisibility: LayerVisibility;
+  showSurfaceAndBoundary: boolean;
   showSurface: boolean;
-  surfaceMode: SurfaceMode;
   showBoundary: boolean;
-  boundaryMode: BoundaryMode;
+  showAnalysis: boolean;
+  surfaceMode: SurfaceMode;
+  analysisX: number;
+  analysisY: number;
+  analysisZ: number;
 
   mbmCatIndex: number;
   mbmGradeIndex: number;
@@ -76,12 +95,17 @@ export interface SceneState {
     blastHole: PipeInstanceLayer;
     preString: LineInstanceLayer;
     pstString: LineInstanceLayer;
+    plane: PlaneControlLayer;
   }) => void;
   setLayerVisible: (id: LayerId, visible: boolean) => void;
+  setShowSurfaceAndBoundary: (visible: boolean) => void;
   setShowSurface: (visible: boolean) => void;
-  setSurfaceMode: (mode: SurfaceMode) => void;
   setShowBoundary: (visible: boolean) => void;
-  setBoundaryMode: (mode: BoundaryMode) => void;
+  setShowAnalysis: (visible: boolean) => void;
+  setSurfaceMode: (mode: SurfaceMode) => void;
+  setAnalysisX: (value: number) => void;
+  setAnalysisY: (value: number) => void;
+  setAnalysisZ: (value: number) => void;
   setMbmCatIndex: (val: number) => void;
   setMbmGradeIndex: (index: number) => void;
   setMbmColorDisp: (mode: MbmColorDisplayMode) => void;
@@ -99,12 +123,17 @@ export function createSceneStore() {
       blastHole: null,
       preString: null,
       pstString: null,
+      plane: null,
     },
     layerVisibility: { ...DEFAULT_LAYER_VISIBILITY },
+    showSurfaceAndBoundary: true,
     showSurface: true,
-    surfaceMode: "pre",
     showBoundary: true,
-    boundaryMode: "pre",
+    showAnalysis: true,
+    surfaceMode: DEFAULT_SURFACE_MODE,
+    analysisX: DEFAULT_ANALYSIS_CENTER.x,
+    analysisY: DEFAULT_ANALYSIS_CENTER.y,
+    analysisZ: DEFAULT_ANALYSIS_CENTER.z,
 
     mbmGradeIndex: DEFAULT_GRADE_INDEX,
     mbmCatIndex: 0,
@@ -121,13 +150,18 @@ export function createSceneStore() {
       blastHole,
       preString,
       pstString,
+      plane,
     }) => {
       const {
         layerVisibility,
+        showSurfaceAndBoundary,
         showSurface,
-        surfaceMode,
         showBoundary,
-        boundaryMode,
+        showAnalysis,
+        surfaceMode,
+        analysisX,
+        analysisY,
+        analysisZ,
         mbmCatIndex,
         mbmGradeIndex,
         mbmMovementProgress,
@@ -149,10 +183,22 @@ export function createSceneStore() {
         blastHole,
         preString,
         pstString,
+        plane,
       };
 
-      applySurfaceVisibility(nextLayers, showSurface, surfaceMode);
-      applyBoundaryVisibility(nextLayers, showBoundary, boundaryMode);
+      applySurfaceAndBoundaryVisibility(
+        nextLayers,
+        showSurfaceAndBoundary,
+        showSurface,
+        showBoundary,
+        surfaceMode,
+      );
+      applyAnalysisPlane(
+        plane,
+        surfaceMode,
+        showAnalysis,
+        { x: analysisX, y: analysisY, z: analysisZ },
+      );
       mbm.setVisible(layerVisibility.mbm);
       blastHole.setVisible(layerVisibility.blastHole);
 
@@ -172,11 +218,50 @@ export function createSceneStore() {
       });
     },
 
-    setShowSurface: (visible) => {
-      const { layers, surfaceMode } = get();
+    setShowSurfaceAndBoundary: (visible) => {
+      const { layers, showSurface, showBoundary, surfaceMode } = get();
 
-      applySurfaceVisibility(layers, visible, surfaceMode);
+      applySurfaceAndBoundaryVisibility(
+        layers,
+        visible,
+        showSurface,
+        showBoundary,
+        surfaceMode,
+      );
+      set({ showSurfaceAndBoundary: visible });
+    },
+
+    setShowSurface: (visible) => {
+      const { layers, showSurfaceAndBoundary, showBoundary, surfaceMode } =
+        get();
+
+      applySurfaceAndBoundaryVisibility(
+        layers,
+        showSurfaceAndBoundary,
+        visible,
+        showBoundary,
+        surfaceMode,
+      );
       set({ showSurface: visible });
+    },
+
+    setShowBoundary: (visible) => {
+      const { layers, showSurfaceAndBoundary, showSurface, surfaceMode } =
+        get();
+
+      applySurfaceAndBoundaryVisibility(
+        layers,
+        showSurfaceAndBoundary,
+        showSurface,
+        visible,
+        surfaceMode,
+      );
+      set({ showBoundary: visible });
+    },
+
+    setShowAnalysis: (visible) => {
+      get().layers.plane?.setVisible(visible);
+      set({ showAnalysis: visible });
     },
 
     setSurfaceMode: (mode) => {
@@ -184,28 +269,48 @@ export function createSceneStore() {
         throw new Error('Surface mode must be "pre" or "pst".');
       }
 
-      const { layers, showSurface } = get();
+      const {
+        layers,
+        showSurfaceAndBoundary,
+        showSurface,
+        showBoundary,
+        showAnalysis,
+      } = get();
+      const center = getAnalysisCenter(mode);
 
-      applySurfaceVisibility(layers, showSurface, mode);
-      set({ surfaceMode: mode });
+      applySurfaceAndBoundaryVisibility(
+        layers,
+        showSurfaceAndBoundary,
+        showSurface,
+        showBoundary,
+        mode,
+      );
+      applyAnalysisPlane(layers.plane, mode, showAnalysis, center);
+
+      set({
+        surfaceMode: mode,
+        analysisX: center.x,
+        analysisY: center.y,
+        analysisZ: center.z,
+      });
     },
 
-    setShowBoundary: (visible) => {
-      const { layers, boundaryMode } = get();
-
-      applyBoundaryVisibility(layers, visible, boundaryMode);
-      set({ showBoundary: visible });
+    setAnalysisX: (value) => {
+      const next = Number.isFinite(value) ? value : get().analysisX;
+      get().layers.plane?.setX(next);
+      set({ analysisX: next });
     },
 
-    setBoundaryMode: (mode) => {
-      if (mode !== "pre" && mode !== "pst") {
-        throw new Error('Boundary mode must be "pre" or "pst".');
-      }
+    setAnalysisY: (value) => {
+      const next = Number.isFinite(value) ? value : get().analysisY;
+      get().layers.plane?.setY(next);
+      set({ analysisY: next });
+    },
 
-      const { layers, showBoundary } = get();
-
-      applyBoundaryVisibility(layers, showBoundary, mode);
-      set({ boundaryMode: mode });
+    setAnalysisZ: (value) => {
+      const next = Number.isFinite(value) ? value : get().analysisZ;
+      get().layers.plane?.setZ(next);
+      set({ analysisZ: next });
     },
 
     setMbmCatIndex: (val) => {

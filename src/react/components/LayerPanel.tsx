@@ -22,22 +22,35 @@ export function LayerPanel({ sceneStore }: LayerPanelProps) {
     (state) => state.setLayerVisible,
   );
 
-  const showSurface = useSceneStore(sceneStore, (state) => state.showSurface);
-
-  const setShowSurface = useSceneStore(
+  const showSurfaceAndBoundary = useSceneStore(
     sceneStore,
-    (state) => state.setShowSurface,
+    (state) => state.showSurfaceAndBoundary,
   );
 
-  const showBoundary = useSceneStore(
+  const setShowSurfaceAndBoundary = useSceneStore(
     sceneStore,
-    (state) => state.showBoundary,
+    (state) => state.setShowSurfaceAndBoundary,
   );
 
-  const setShowBoundary = useSceneStore(
+  const showAnalysis = useSceneStore(
     sceneStore,
-    (state) => state.setShowBoundary,
+    (state) => state.showAnalysis,
   );
+
+  const setShowAnalysis = useSceneStore(
+    sceneStore,
+    (state) => state.setShowAnalysis,
+  );
+
+  const surfaceMode = useSceneStore(sceneStore, (state) => state.surfaceMode);
+
+  const setSurfaceMode = useSceneStore(
+    sceneStore,
+    (state) => state.setSurfaceMode,
+  );
+
+  const showPre = surfaceMode === "pre";
+  const modeEnabled = showSurfaceAndBoundary || showAnalysis;
 
   return (
     <div className="layer-panel">
@@ -47,15 +60,15 @@ export function LayerPanel({ sceneStore }: LayerPanelProps) {
         <button
           type="button"
           className={`layer-panel__row ${
-            showSurface ? "layer-panel__row--active" : ""
+            showSurfaceAndBoundary ? "layer-panel__row--active" : ""
           }`}
-          aria-pressed={showSurface}
-          onClick={() => setShowSurface(!showSurface)}
+          aria-pressed={showSurfaceAndBoundary}
+          onClick={() => setShowSurfaceAndBoundary(!showSurfaceAndBoundary)}
         >
-          <span className="layer-panel__label">Surface</span>
+          <span className="layer-panel__label">Surface &amp; boundary</span>
           <span
             className={`layer-panel__switch ${
-              showSurface ? "layer-panel__switch--on" : ""
+              showSurfaceAndBoundary ? "layer-panel__switch--on" : ""
             }`}
             aria-hidden="true"
           >
@@ -66,21 +79,53 @@ export function LayerPanel({ sceneStore }: LayerPanelProps) {
         <button
           type="button"
           className={`layer-panel__row ${
-            showBoundary ? "layer-panel__row--active" : ""
+            showAnalysis ? "layer-panel__row--active" : ""
           }`}
-          aria-pressed={showBoundary}
-          onClick={() => setShowBoundary(!showBoundary)}
+          aria-pressed={showAnalysis}
+          onClick={() => setShowAnalysis(!showAnalysis)}
         >
-          <span className="layer-panel__label">Boundary</span>
+          <span className="layer-panel__label">Analysis</span>
           <span
             className={`layer-panel__switch ${
-              showBoundary ? "layer-panel__switch--on" : ""
+              showAnalysis ? "layer-panel__switch--on" : ""
             }`}
             aria-hidden="true"
           >
             <span className="layer-panel__switch-thumb" />
           </span>
         </button>
+
+        <div
+          className={`layer-panel__toggle ${
+            modeEnabled ? "" : "layer-panel__toggle--disabled"
+          }`}
+          role="group"
+          aria-label="Pre or pst mode"
+        >
+          <button
+            type="button"
+            className={`layer-panel__toggle-option ${
+              showPre ? "layer-panel__toggle-option--active" : ""
+            }`}
+            aria-pressed={showPre}
+            disabled={!modeEnabled}
+            onClick={() => setSurfaceMode("pre")}
+          >
+            Pre
+          </button>
+
+          <button
+            type="button"
+            className={`layer-panel__toggle-option ${
+              !showPre ? "layer-panel__toggle-option--active" : ""
+            }`}
+            aria-pressed={!showPre}
+            disabled={!modeEnabled}
+            onClick={() => setSurfaceMode("pst")}
+          >
+            Pst
+          </button>
+        </div>
 
         {LAYERS.map((layer) => {
           const visible = layerVisibility[layer.id];

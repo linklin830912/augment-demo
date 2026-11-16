@@ -107,3 +107,59 @@
 .layer-panel__switch--on .layer-panel__switch-thumb {
   transform: translateX(12px);
 }
+
+.layer-panel__toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  padding: 2px;
+  gap: 0;
+
+  background: #2a2d33;
+  border: 1px solid #4b5058;
+  border-radius: 4px;
+}
+
+.layer-panel__toggle--disabled {
+  opacity: 0.45;
+}
+
+.layer-panel__toggle-option {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 4px;
+
+  color: #9ca3af;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.layer-panel__toggle-option:hover:not(:disabled) {
+  color: #e5e7eb;
+}
+
+.layer-panel__toggle-option:disabled {
+  cursor: default;
+}
+
+.layer-panel__toggle-option--active {
+  color: #ffffff;
+  background: #2563eb;
+}
+
+.layer-panel__toggle-option--active:hover:not(:disabled) {
+  background: #1d4ed8;
+}
