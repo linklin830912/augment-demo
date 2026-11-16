@@ -17,8 +17,8 @@ import { stringDataToPosition } from "./layers/converter/stringDataToPosition";
 import { createViewportStore } from "./viewportStore";
 
 export class Engine {
-  readonly sceneStore = createSceneStore();
   readonly viewportStore = createViewportStore();
+  readonly sceneStore = createSceneStore(this.viewportStore);
   readonly scene: THREE.Scene;
 
   readonly viewportMain: ViewportRenderer;

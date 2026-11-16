@@ -1,0 +1,122 @@
+.blasthole-panel {
+  pointer-events: auto;
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  width: 190px;
+  padding: 14px;
+
+  color: #e5e7eb;
+  background: rgba(30, 32, 36, 0.96);
+  border: 1px solid #41444b;
+  border-radius: 8px;
+
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  font-family: Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+.blasthole-panel *,
+.blasthole-panel *::before,
+.blasthole-panel *::after {
+  box-sizing: border-box;
+}
+
+.blasthole-panel__header {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.blasthole-panel__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.blasthole-panel__subtitle {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.blasthole-panel__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  width: 100%;
+}
+
+.blasthole-panel__number {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+
+  color: #e5e7eb;
+  background: #34373d;
+
+  border: 1px solid #4b5058;
+  border-radius: 5px;
+
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.blasthole-panel__number::-webkit-outer-spin-button,
+.blasthole-panel__number::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.blasthole-panel__number:hover {
+  background: #454a52;
+}
+
+.blasthole-panel__number:focus {
+  border-color: #3b82f6;
+}
+
+.blasthole-panel__pick {
+  height: 34px;
+  padding: 0 12px;
+
+  color: #ffffff;
+  background: #2563eb;
+  border: 1px solid #3b82f6;
+  border-radius: 5px;
+
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.blasthole-panel__pick:hover {
+  background: #1d4ed8;
+}
+
+.blasthole-panel__pick--drop {
+  background: #4b5563;
+  border-color: #6b7280;
+}
+
+.blasthole-panel__pick--drop:hover {
+  background: #374151;
+}
+
+.blasthole-panel__number:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.blasthole-panel__error {
+  font-size: 11px;
+  color: #f87171;
+}

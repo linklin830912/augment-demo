@@ -68,6 +68,9 @@ uniform int uColorDisp;
 uniform float uFilterByDisplacement;
 uniform bool uAllowAnalysis;
 uniform vec3 uInPlane;
+uniform bool uIsBlastHolePick;
+uniform vec4 uBlastHole;
+uniform float uBlastHoleRadius;
 
 vec3 getCategoryColor() {
     uint category = vCategory;
@@ -158,13 +161,7 @@ vec3 addOutline(vec3 baseColor) {
     return isEdge ? uOutlineColor : baseColor;
 }
 
-void main() {
-    vec3 finalColor;
-    
-    if (vDisplacement < uFilterByDisplacement) {
-        discard;
-    }
-
+void allowAnalysis(){
     if (uAllowAnalysis) {
         if (
             vWorldPosition.x > uInPlane.x &&
@@ -173,7 +170,36 @@ void main() {
         ) {
             discard;
         }
-    }        
+    }
+}
+
+void pickByBlastHole() {
+    if (uIsBlastHolePick) {
+        vec2 delta = vWorldPosition.xy - uBlastHole.xy;
+
+        float distanceToAxis = length(delta);
+
+        bool insideRadius = distanceToAxis <= uBlastHoleRadius;
+
+        bool insideDepth =
+            vWorldPosition.z <= uBlastHole.z &&
+            vWorldPosition.z >= uBlastHole.z - uBlastHole.w;
+
+        if (!insideRadius || !insideDepth) {
+            discard;
+        }
+    }
+}
+
+void main() {
+    vec3 finalColor;
+    
+    if (vDisplacement < uFilterByDisplacement) {
+        discard;
+    }
+
+    allowAnalysis();
+    pickByBlastHole();
 
     if (uColorDisp == 0) {
         finalColor = getCategoryColor();

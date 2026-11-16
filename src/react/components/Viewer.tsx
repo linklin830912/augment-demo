@@ -8,6 +8,7 @@ import {
 import { useSceneStore } from "../hooks/useSceneStore";
 import { useViewportStore } from "../hooks/useViewportStore";
 import { AnalysisPanel } from "./AnalysisPanel";
+import { BlastholePanel } from "./BlastholePanel";
 import { LayerPanel } from "./LayerPanel";
 import { MbmPanel } from "./MbmPanel";
 import { SurfaceBoundaryPanel } from "./SurfaceBoundaryPanel";
@@ -22,8 +23,8 @@ const SIDE_VIEWS = [
 
 type SideViewportId = Exclude<ViewportId, "main">;
 
-const nullSceneStore = createSceneStore();
 const nullViewportStore = createViewportStore();
+const nullSceneStore = createSceneStore(nullViewportStore);
 
 export default function Viewer() {
   const containerMainRef = useRef<HTMLDivElement>(null);
@@ -199,6 +200,11 @@ function ViewerPanels({ sceneStore }: { sceneStore: Engine["sceneStore"] }) {
     (state) => state.layerVisibility.mbm,
   );
 
+  const blastHoleVisible = useSceneStore(
+    sceneStore,
+    (state) => state.layerVisibility.blastHole,
+  );
+
   return (
     <div className="viewer__panels">
       <LayerPanel sceneStore={sceneStore} />
@@ -209,6 +215,7 @@ function ViewerPanels({ sceneStore }: { sceneStore: Engine["sceneStore"] }) {
         ) : null}
         {showAnalysis ? <AnalysisPanel sceneStore={sceneStore} /> : null}
         {mbmVisible ? <MbmPanel sceneStore={sceneStore} /> : null}
+        {blastHoleVisible ? <BlastholePanel sceneStore={sceneStore} /> : null}
       </div>
     </div>
   );

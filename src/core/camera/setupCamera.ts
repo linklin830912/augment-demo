@@ -1,17 +1,21 @@
 import * as THREE from "three";
-import type { ViewType } from "../render/ViewportRenderer";
+import {
+  HOME_CAMERA_OFFSET,
+  ORTHO_DISTANCE,
+  type ViewType,
+} from "../render/ViewportRenderer";
 
-const CAMERA_CONFIG = {
-  orthographicDistance: 1000,
-  perspectiveOffset: new THREE.Vector3(150, 150, 150),
-  orthographicFrustumSize: 100,
-};
+// const CAMERA_CONFIG = {
+//   orthographicDistance: 1000,
+//   perspectiveOffset: new THREE.Vector3(150, 150, 150),
+//   orthographicFrustumSize: 100,
+// };
 
 export function setupOrthographicCamera(
   target: THREE.Vector3,
   type: ViewType,
 ): THREE.OrthographicCamera {
-  const size = CAMERA_CONFIG.orthographicFrustumSize;
+  const size = 1000;
 
   const camera = new THREE.OrthographicCamera(
     -size,
@@ -22,7 +26,7 @@ export function setupOrthographicCamera(
     10000,
   );
 
-  const distance = CAMERA_CONFIG.orthographicDistance;
+  const distance = ORTHO_DISTANCE;
 
   switch (type) {
     case "xy":
@@ -62,8 +66,8 @@ export function setupPerspectiveCamera(
 
   // Mining coordinates: X, Y, Z (Z is vertical)
   perspective.up.set(0, 0, 1);
-
-  perspective.position.copy(target).add(CAMERA_CONFIG.perspectiveOffset);
+  const position = target.clone().add(HOME_CAMERA_OFFSET);
+  perspective.position.copy(target).add(position);
 
   perspective.lookAt(target);
 

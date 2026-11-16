@@ -36,6 +36,9 @@ export interface BoxInstanceUniforms {
   uOutlineWidth: { value: number };
   uAllowAnalysis: { value: boolean };
   uInPlane: { value: THREE.Vector3 };
+  uIsBlastHolePick: { value: boolean };
+  uBlastHole: { value: THREE.Vector4 };
+  uBlastHoleRadius: { value: number };
 }
 
 export class BoxInstanceLayer {
@@ -124,6 +127,9 @@ export class BoxInstanceLayer {
       uOutlineWidth: { value: 0.01 },
       uAllowAnalysis: { value: false },
       uInPlane: { value: new THREE.Vector3(0, 0, 0) },
+      uIsBlastHolePick: { value: false },
+      uBlastHole: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uBlastHoleRadius: { value: 0 },
     };
 
     // Material
@@ -276,6 +282,23 @@ export class BoxInstanceLayer {
   setPlaneController(isAllow: boolean, xyz: THREE.Vector3): void {
     this.uniforms.uAllowAnalysis.value = isAllow;
     this.uniforms.uInPlane.value.copy(xyz);
+  }
+
+  setBlastHoleIntersection(
+    xyzw: THREE.Vector4 | null,
+    radius: number = 0,
+  ): void {
+    if (xyzw == null) {
+      this.uniforms.uIsBlastHolePick.value = false;
+      this.uniforms.uBlastHole.value.set(0, 0, 0, 0);
+      this.uniforms.uBlastHoleRadius.value = 0;
+      return;
+    }
+
+    this.uniforms.uIsBlastHolePick.value = true;
+    this.uniforms.uBlastHole.value.copy(xyzw);
+    this.uniforms.uBlastHoleRadius.value = Math.max(0, radius);
+    console.log("!!!", xyzw, radius);
   }
 
   // MBM attributes

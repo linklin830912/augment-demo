@@ -7,6 +7,14 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 export type ViewType = "xy" | "yz" | "xz" | "perspective";
 
+export const HOME_CAMERA_TARGET = new THREE.Vector3(567.65, 206.27, 40);
+export const HOME_CAMERA_OFFSET = new THREE.Vector3(550, 250, 100);
+export const CLOSE_CAMERA_OFFSET = new THREE.Vector3(10, 10, 10);
+export const HOME_CAMERA_POSITION =
+  HOME_CAMERA_TARGET.clone().add(HOME_CAMERA_OFFSET);
+
+export const ORTHO_DISTANCE = 100;
+
 export class ViewportRenderer {
   readonly renderer: THREE.WebGLRenderer;
 
@@ -35,12 +43,12 @@ export class ViewportRenderer {
     this.width = container.clientWidth || 1;
     this.height = container.clientHeight || 1;
 
-    this.target = new THREE.Vector3(567.65, 206.27, 40);
+    this.target = HOME_CAMERA_TARGET.clone();
 
     // Camera
     this.camera =
       viewType === "perspective"
-        ? setupPerspectiveCamera(this.width, this.height, this.target)
+        ? setupPerspectiveCamera(this.width, this.height, HOME_CAMERA_TARGET)
         : setupOrthographicCamera(this.target, viewType);
 
     // Renderer
@@ -89,6 +97,33 @@ export class ViewportRenderer {
 
   setIsStreaming(streaming: boolean) {
     this.isStreaming = streaming;
+  }
+
+  setCameraFlyTo(position: THREE.Vector3, target: THREE.Vector3): void {
+    this.controls.target.copy(target);
+
+    if (this.viewType === "perspective") {
+      this.camera.position.copy(position);
+    } else {
+      this.camera.position.copy(this.getOrthographicPosition(target));
+    }
+
+    this.camera.lookAt(target);
+    this.controls.update();
+    this.dirty = true;
+  }
+
+  private getOrthographicPosition(target: THREE.Vector3): THREE.Vector3 {
+    switch (this.viewType) {
+      case "xy":
+        return new THREE.Vector3(target.x, target.y, target.z + ORTHO_DISTANCE);
+      case "yz":
+        return new THREE.Vector3(target.x + ORTHO_DISTANCE, target.y, target.z);
+      case "xz":
+        return new THREE.Vector3(target.x, target.y - ORTHO_DISTANCE, target.z);
+      default:
+        return target.clone().add(HOME_CAMERA_OFFSET);
+    }
   }
 
   render(): void {

@@ -1,5 +1,10 @@
+import * as THREE from "three";
 import { createStore } from "zustand/vanilla";
 import type { ViewportRenderer } from "./render/ViewportRenderer";
+import {
+  HOME_CAMERA_OFFSET,
+  HOME_CAMERA_TARGET,
+} from "./render/ViewportRenderer";
 
 export type ViewportId = "main" | "0" | "1" | "2";
 
@@ -14,6 +19,7 @@ const DEFAULT_RENDER_ALLOWED: ViewportRenderAllowed = {
 };
 
 const SIDE_VIEWPORT_IDS: Exclude<ViewportId, "main">[] = ["0", "1", "2"];
+const ALL_VIEWPORT_IDS: ViewportId[] = ["main", "0", "1", "2"];
 
 export interface ViewportState {
   viewports: ViewportMap;
@@ -27,6 +33,9 @@ export interface ViewportState {
   }) => void;
   setRenderAllowed: (id: ViewportId, isAllow: boolean) => void;
   setSideViewportsAllowed: (isAllow: boolean) => void;
+  markDirty: () => void;
+  flyTo: (position: THREE.Vector3, target: THREE.Vector3) => void;
+  flyHome: () => void;
 }
 
 export function createViewportStore() {
@@ -88,6 +97,29 @@ export function createViewportStore() {
       }
 
       set({ renderAllowed: nextAllowed });
+    },
+
+    markDirty: () => {
+      const { viewports } = get();
+
+      viewports.main?.setIsRenderAllowed(true);
+      viewports["0"]?.setIsRenderAllowed(true);
+      viewports["1"]?.setIsRenderAllowed(true);
+      viewports["2"]?.setIsRenderAllowed(true);
+    },
+
+    flyTo: (position, target) => {
+      const { viewports } = get();
+
+      for (const id of ALL_VIEWPORT_IDS) {
+        viewports[id]?.setCameraFlyTo(position, target);
+      }
+    },
+
+    flyHome: () => {
+      const target = HOME_CAMERA_TARGET.clone();
+      const position = target.clone().add(HOME_CAMERA_OFFSET);
+      get().flyTo(position, target);
     },
   }));
 }
