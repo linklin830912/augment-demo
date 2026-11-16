@@ -1,4 +1,4 @@
-import type { StringData } from "../../services/type";
+import type { StringData } from "../../../services/type";
 
 export function stringDataToPosition(raw: StringData[]): Float32Array {
   const data = new Float32Array(raw.length * 3);

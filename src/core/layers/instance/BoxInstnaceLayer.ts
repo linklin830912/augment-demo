@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { BOX_FRAGMENT_SHADER, BOX_VERTEX_SHADER } from "./shaders/box";
-import { createGradeTexture } from "../createGradeTexture";
+import { createGradeTexture } from "../perf/createGradeTexture";
 import { GRADE_RANGES } from "../converter/mBMDataToBox";
 
 export const GRADE_WIDTH = 11;

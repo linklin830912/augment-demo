@@ -41,10 +41,7 @@ export function LayerPanel({ sceneStore }: LayerPanelProps) {
 
   return (
     <div className="layer-panel">
-      <div className="layer-panel__header">
-        <span className="layer-panel__title">Layers</span>
-        <span className="layer-panel__subtitle">Visibility</span>
-      </div>
+      <span className="layer-panel__title">Layers</span>
 
       <div className="layer-panel__list">
         <button
@@ -55,7 +52,7 @@ export function LayerPanel({ sceneStore }: LayerPanelProps) {
           aria-pressed={showSurface}
           onClick={() => setShowSurface(!showSurface)}
         >
-          <span className="layer-panel__label">Show surface</span>
+          <span className="layer-panel__label">Surface</span>
           <span
             className={`layer-panel__switch ${
               showSurface ? "layer-panel__switch--on" : ""
@@ -74,7 +71,7 @@ export function LayerPanel({ sceneStore }: LayerPanelProps) {
           aria-pressed={showBoundary}
           onClick={() => setShowBoundary(!showBoundary)}
         >
-          <span className="layer-panel__label">Show boundary</span>
+          <span className="layer-panel__label">Boundary</span>
           <span
             className={`layer-panel__switch ${
               showBoundary ? "layer-panel__switch--on" : ""

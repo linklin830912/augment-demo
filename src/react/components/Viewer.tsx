@@ -59,9 +59,12 @@ function ViewerPanels({
   return (
     <div className="viewer__panels">
       <LayerPanel sceneStore={sceneStore} />
-      {showSurface ? <SurfacePanel sceneStore={sceneStore} /> : null}
-      {showBoundary ? <StringPanel sceneStore={sceneStore} /> : null}
-      {mbmVisible ? <MbmPanel sceneStore={sceneStore} /> : null}
+
+      <div className="viewer__panels-scroll">
+        {showSurface ? <SurfacePanel sceneStore={sceneStore} /> : null}
+        {showBoundary ? <StringPanel sceneStore={sceneStore} /> : null}
+        {mbmVisible ? <MbmPanel sceneStore={sceneStore} /> : null}
+      </div>
     </div>
   );
 }

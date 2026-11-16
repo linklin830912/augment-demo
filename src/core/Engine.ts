@@ -11,7 +11,7 @@ import { createSceneStore } from "./store";
 import { PipeInstanceLayer } from "./layers/instance/PipeInstanceLayer";
 import { blastHoleDataToPipe } from "./layers/converter/blastHoleDataToPipe";
 import { LineInstanceLayer } from "./layers/instance/LineInstnaceLayer";
-import { stringDataToPosition } from "./layers/stringDataToPosition";
+import { stringDataToPosition } from "./layers/converter/stringDataToPosition";
 
 export class Engine {
   readonly sceneStore = createSceneStore();

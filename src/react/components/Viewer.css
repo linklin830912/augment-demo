@@ -24,10 +24,41 @@
   position: absolute;
   top: 16px;
   left: 16px;
+  bottom: 16px;
   z-index: 1000;
 
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  width: 190px;
   pointer-events: none;
+}
+
+.viewer__panels-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: transparent;
+  pointer-events: auto;
+
+  scrollbar-width: thin;
+  scrollbar-color: #4b5058 transparent;
+}
+
+.viewer__panels-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.viewer__panels-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.viewer__panels-scroll::-webkit-scrollbar-thumb {
+  background: #4b5058;
+  border-radius: 999px;
 }
