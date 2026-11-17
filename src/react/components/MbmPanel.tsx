@@ -63,6 +63,16 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
     (state) => state.setFilterByDisplacement,
   );
 
+  const showOutline = useSceneStore(
+    sceneStore,
+    (state) => state.mbmShowOutline,
+  );
+
+  const setShowOutline = useSceneStore(
+    sceneStore,
+    (state) => state.setShowOutline,
+  );
+
   const gradeMinLim = useSceneStore(
     sceneStore,
     (state) => state.mbmGradeMinLim,
@@ -259,6 +269,29 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
             setFilterByDisplacement(next);
           }}
         />
+      </div>
+
+      <div className="mbm-panel__divider" />
+
+      <div className="mbm-panel__section">
+        <button
+          type="button"
+          className={`mbm-panel__switch-row ${
+            showOutline ? "mbm-panel__switch-row--active" : ""
+          }`}
+          aria-pressed={showOutline}
+          onClick={() => setShowOutline(!showOutline)}
+        >
+          <span className="mbm-panel__subtitle">Show outline</span>
+          <span
+            className={`mbm-panel__switch ${
+              showOutline ? "mbm-panel__switch--on" : ""
+            }`}
+            aria-hidden="true"
+          >
+            <span className="mbm-panel__switch-thumb" />
+          </span>
+        </button>
       </div>
     </div>
   );

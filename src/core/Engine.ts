@@ -9,12 +9,15 @@ import { getBlastHoles, getPreString, getPstString } from "../services/api";
 import { createSceneStore } from "./store";
 import { PipeInstanceLayer } from "./layers/instance/PipeInstanceLayer";
 import { blastHoleDataToPipe } from "./layers/converter/blastHoleDataToPipe";
+import { blastHoleDataToText } from "./layers/converter/blastHoleDataToText";
 import { LineInstanceLayer } from "./layers/instance/LineInstnaceLayer";
 import { PlaneControlLayer } from "./layers/control/PlaneControlLayer";
 import { getAnalysisBounds } from "./constants/analysisBounds";
 import { ViewportRenderer } from "./render/ViewportRenderer";
 import { stringDataToPosition } from "./layers/converter/stringDataToPosition";
 import { createViewportStore } from "./viewportStore";
+import { TextLayer } from "./layers/labeling/TextLayer";
+import { CSS2DObject } from "three/examples/jsm/Addons.js";
 
 export class Engine {
   readonly viewportStore = createViewportStore();
@@ -100,6 +103,7 @@ export class Engine {
     );
 
     const blastHoleLayer = new PipeInstanceLayer(this.scene);
+    const textLayer = new TextLayer(this.scene);
 
     const { surfaceMode } = this.sceneStore.getState();
     const analysisBounds = getAnalysisBounds(surfaceMode);
@@ -117,6 +121,7 @@ export class Engine {
       mbm: mbmLayer,
       pstSurface: pstSurfaceLayer,
       blastHole: blastHoleLayer,
+      blastHoleLabel: textLayer,
       preString: preStringLayer,
       pstString: pstStringLayer,
       plane: planeLayer,
@@ -131,6 +136,7 @@ export class Engine {
         if (shouldStop()) return;
 
         blastHoleLayer.addData(blastHoleDataToPipe(data));
+        textLayer.addData(blastHoleDataToText(data));
       })(),
 
       (async () => {

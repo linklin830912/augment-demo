@@ -344,3 +344,50 @@
   border-radius: 50%;
   cursor: pointer;
 }
+
+.mbm-panel__switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+
+  color: inherit;
+  background: transparent;
+  border: none;
+
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mbm-panel__switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 26px;
+  height: 14px;
+  border-radius: 999px;
+  background: #4b5058;
+  transition: background 0.15s ease;
+}
+
+.mbm-panel__switch--on {
+  background: #2563eb;
+}
+
+.mbm-panel__switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.15s ease;
+}
+
+.mbm-panel__switch--on .mbm-panel__switch-thumb {
+  transform: translateX(12px);
+}

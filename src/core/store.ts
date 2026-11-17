@@ -10,6 +10,7 @@ import type { BoxInstanceLayer } from "./layers/instance/BoxInstnaceLayer";
 import type { LineInstanceLayer } from "./layers/instance/LineInstnaceLayer";
 import type { MeshInstanceLayer } from "./layers/instance/MeshInstnaceLayer";
 import type { PipeInstanceLayer } from "./layers/instance/PipeInstanceLayer";
+import type { TextLayer } from "./layers/labeling/TextLayer";
 import type { BlastHoleData } from "../services/type";
 import {
   CLOSE_CAMERA_OFFSET,
@@ -38,6 +39,7 @@ export interface SceneLayers {
   mbm: BoxInstanceLayer | null;
   pstSurface: MeshInstanceLayer | null;
   blastHole: PipeInstanceLayer | null;
+  blastHoleLabel: TextLayer | null;
   preString: LineInstanceLayer | null;
   pstString: LineInstanceLayer | null;
   plane: PlaneControlLayer | null;
@@ -110,13 +112,16 @@ export interface SceneState {
   mbmFilterByDisplacement: number;
   mbmGradeMinLim: number;
   mbmGradeMaxLim: number;
+  mbmShowOutline: boolean;
   selectedBlastHoleId: string | null;
+  showBlastHoleLabels: boolean;
 
   setLayers: (layers: {
     preSurface: MeshInstanceLayer;
     mbm: BoxInstanceLayer;
     pstSurface: MeshInstanceLayer;
     blastHole: PipeInstanceLayer;
+    blastHoleLabel: TextLayer;
     preString: LineInstanceLayer;
     pstString: LineInstanceLayer;
     plane: PlaneControlLayer;
@@ -136,6 +141,9 @@ export interface SceneState {
   setMovementProgress: (progress: number) => void;
   setFilterByDisplacement: (filterValue: number) => void;
   setGradeLimit: (min: number, max: number) => void;
+  setShowOutline: (show: boolean) => void;
+  setShowBlastHoleLabels: (show: boolean) => void;
+  setBlastHoleLabelPending: (bhid: string | null) => void;
   setBlastHolePick: (hole: BlastHoleData | null) => void;
 }
 
@@ -148,6 +156,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
       mbm: null,
       pstSurface: null,
       blastHole: null,
+      blastHoleLabel: null,
       preString: null,
       pstString: null,
       plane: null,
@@ -169,13 +178,16 @@ export function createSceneStore(viewportStore: ViewportStore) {
     mbmFilterByDisplacement: 0,
     mbmGradeMinLim: DEFAULT_GRADE_RANGE.min,
     mbmGradeMaxLim: DEFAULT_GRADE_RANGE.max,
+    mbmShowOutline: false,
     selectedBlastHoleId: null,
+    showBlastHoleLabels: false,
 
     setLayers: ({
       preSurface,
       mbm,
       pstSurface,
       blastHole,
+      blastHoleLabel,
       preString,
       pstString,
       plane,
@@ -196,6 +208,8 @@ export function createSceneStore(viewportStore: ViewportStore) {
         mbmFilterByDisplacement,
         mbmGradeMinLim,
         mbmGradeMaxLim,
+        mbmShowOutline,
+        showBlastHoleLabels,
       } = get();
 
       mbm.setCategoryIndex(mbmCatIndex);
@@ -203,13 +217,18 @@ export function createSceneStore(viewportStore: ViewportStore) {
       mbm.setMovementProgress(mbmMovementProgress);
       mbm.setFilterByDisplacement(mbmFilterByDisplacement);
       mbm.setGradeLimit(mbmGradeMinLim, mbmGradeMaxLim);
+      mbm.setShowOutline(mbmShowOutline);
       mbm.setBlastHoleIntersection(null);
+      blastHoleLabel.setVisible(showBlastHoleLabels);
+      blastHoleLabel.setPending(null);
+      blastHoleLabel.setIsPicked(null);
 
       const nextLayers = {
         preSurface,
         mbm,
         pstSurface,
         blastHole,
+        blastHoleLabel,
         preString,
         pstString,
         plane,
@@ -442,9 +461,38 @@ export function createSceneStore(viewportStore: ViewportStore) {
       markDirty();
     },
 
+    setShowOutline: (show) => {
+      get().layers.mbm?.setShowOutline(show);
+      set({ mbmShowOutline: show });
+      markDirty();
+    },
+
+    setShowBlastHoleLabels: (show) => {
+      get().layers.blastHoleLabel?.setVisible(show);
+      set({ showBlastHoleLabels: show });
+      markDirty();
+    },
+
+    setBlastHoleLabelPending: (bhid) => {
+      if (bhid == null || bhid.trim() === "") {
+        get().layers.blastHoleLabel?.setPending(null);
+        markDirty();
+        return;
+      }
+
+      const labelId = Number(bhid);
+
+      get().layers.blastHoleLabel?.setPending(
+        Number.isFinite(labelId) ? labelId : null,
+      );
+      markDirty();
+    },
+
     setBlastHolePick: (hole) => {
       if (hole == null) {
         get().layers.mbm?.setBlastHoleIntersection(null, 0);
+        get().layers.blastHoleLabel?.setPending(null);
+        get().layers.blastHoleLabel?.setIsPicked(null);
         viewportStore.getState().flyHome();
         set({ selectedBlastHoleId: null });
         markDirty();
@@ -457,15 +505,19 @@ export function createSceneStore(viewportStore: ViewportStore) {
         hole.ZCOLLAR,
         hole.DEPTH + hole.Subdrill,
       );
-      const radius = Math.max(0, hole.Diameter / 2) / 250;
+      const radius = Math.max(0, hole.Diameter / 2) / 200;
       const target = new THREE.Vector3(
         hole.XCOLLAR,
         hole.YCOLLAR,
         hole.ZCOLLAR,
       );
       const position = target.clone().add(CLOSE_CAMERA_OFFSET);
+      const labelId = Number(hole.BHID);
 
       get().layers.mbm?.setBlastHoleIntersection(xyzw, radius);
+      get().layers.blastHoleLabel?.setIsPicked(
+        Number.isFinite(labelId) ? labelId : null,
+      );
       viewportStore.getState().flyTo(position, target);
       set({ selectedBlastHoleId: String(hole.BHID) });
       markDirty();

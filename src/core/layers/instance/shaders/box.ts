@@ -17,6 +17,7 @@ out float vDisplacement;
 out vec3 vNormal;
 out vec3 vLocalPosition;
 out vec3 vWorldPosition;
+out vec3 vWorldCenter;
 
 void main() {
     vInstanceIndex = aInstanceIndex;
@@ -25,6 +26,7 @@ void main() {
     vLocalPosition = position;
 
     vec4 transformed = instanceMatrix * vec4(position, 1.0);
+    vec4 transformedCenter = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
 
     // Animate block movement from original to predicted position
     if (uIsMbm) {
@@ -32,6 +34,7 @@ void main() {
     }
 
     vWorldPosition = (modelMatrix * transformed).xyz;
+    vWorldCenter = (modelMatrix * transformedCenter).xyz;
 
     mat3 normalMatrix = transpose(
         inverse(mat3(modelViewMatrix * instanceMatrix))
@@ -55,6 +58,7 @@ in float vDisplacement;
 in vec3 vNormal;
 in vec3 vLocalPosition;
 in vec3 vWorldPosition;
+in vec3 vWorldCenter;
 
 uniform sampler2DArray uGradeTexture;
 uniform int uGradeIndex;
@@ -71,6 +75,7 @@ uniform vec3 uInPlane;
 uniform bool uIsBlastHolePick;
 uniform vec4 uBlastHole;
 uniform float uBlastHoleRadius;
+uniform bool uShowOutline;
 
 vec3 getCategoryColor() {
     uint category = vCategory;
@@ -173,17 +178,37 @@ void allowAnalysis(){
     }
 }
 
+// pip shape
+// void pickByBlastHole() {
+//     if (uIsBlastHolePick) {
+//         vec2 delta = vWorldPosition.xy - uBlastHole.xy;
+
+//         float distanceToAxis = length(delta);
+
+//         bool insideRadius = distanceToAxis <= uBlastHoleRadius;
+
+//         bool insideDepth =
+//             vWorldPosition.z <= uBlastHole.z &&
+//             vWorldPosition.z >= uBlastHole.z - uBlastHole.w;
+
+//         if (!insideRadius || !insideDepth) {
+//             discard;
+//         }
+//     }
+// }
+
 void pickByBlastHole() {
     if (uIsBlastHolePick) {
-        vec2 delta = vWorldPosition.xy - uBlastHole.xy;
+    
+        vec2 delta = vWorldCenter.xy - uBlastHole.xy;
 
         float distanceToAxis = length(delta);
 
         bool insideRadius = distanceToAxis <= uBlastHoleRadius;
 
         bool insideDepth =
-            vWorldPosition.z <= uBlastHole.z &&
-            vWorldPosition.z >= uBlastHole.z - uBlastHole.w;
+            vWorldCenter.z <= uBlastHole.z &&
+            vWorldCenter.z >= uBlastHole.z - uBlastHole.w;
 
         if (!insideRadius || !insideDepth) {
             discard;
@@ -208,7 +233,9 @@ void main() {
     }
 
     finalColor = applyLighting(finalColor);
-    finalColor = addOutline(finalColor);
+    if(uShowOutline){
+        finalColor = addOutline(finalColor);
+    }    
 
     outColor = vec4(finalColor, 1.0);
 }

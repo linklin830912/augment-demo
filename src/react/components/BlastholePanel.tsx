@@ -25,6 +25,21 @@ export function BlastholePanel({ sceneStore }: BlastholePanelProps) {
     (state) => state.setBlastHolePick,
   );
 
+  const showBlastHoleLabels = useSceneStore(
+    sceneStore,
+    (state) => state.showBlastHoleLabels,
+  );
+
+  const setShowBlastHoleLabels = useSceneStore(
+    sceneStore,
+    (state) => state.setShowBlastHoleLabels,
+  );
+
+  const setBlastHoleLabelPending = useSceneStore(
+    sceneStore,
+    (state) => state.setBlastHoleLabelPending,
+  );
+
   useEffect(() => {
     let cancelled = false;
 
@@ -110,8 +125,15 @@ export function BlastholePanel({ sceneStore }: BlastholePanelProps) {
           placeholder="BHID"
           disabled={isPicked}
           onChange={(event) => {
-            setBhidInput(event.target.value);
+            const nextValue = event.target.value;
+            setBhidInput(nextValue);
             setPickError(null);
+
+            const trimmed = nextValue.trim();
+            const match = trimmed ? holesById.get(trimmed) : undefined;
+            setBlastHoleLabelPending(
+              match ? String(match.BHID) : null,
+            );
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
@@ -130,6 +152,23 @@ export function BlastholePanel({ sceneStore }: BlastholePanelProps) {
           {isPicked ? "Drop" : "Pick"}
         </button>
       </div>
+
+      <button
+        type="button"
+        className="blasthole-panel__switch-row"
+        aria-pressed={showBlastHoleLabels}
+        onClick={() => setShowBlastHoleLabels(!showBlastHoleLabels)}
+      >
+        <span className="blasthole-panel__subtitle">Show labels</span>
+        <span
+          className={`blasthole-panel__switch ${
+            showBlastHoleLabels ? "blasthole-panel__switch--on" : ""
+          }`}
+          aria-hidden="true"
+        >
+          <span className="blasthole-panel__switch-thumb" />
+        </span>
+      </button>
 
       {loadError || pickError ? (
         <span className="blasthole-panel__error">

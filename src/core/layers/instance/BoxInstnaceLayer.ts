@@ -34,6 +34,7 @@ export interface BoxInstanceUniforms {
   uMovementProgress: { value: number };
   uOutlineColor: { value: THREE.Color };
   uOutlineWidth: { value: number };
+  uShowOutline: { value: boolean };
   uAllowAnalysis: { value: boolean };
   uInPlane: { value: THREE.Vector3 };
   uIsBlastHolePick: { value: boolean };
@@ -125,6 +126,7 @@ export class BoxInstanceLayer {
       uMovementProgress: { value: 0 },
       uOutlineColor: { value: new THREE.Color("white") },
       uOutlineWidth: { value: 0.01 },
+      uShowOutline: { value: false },
       uAllowAnalysis: { value: false },
       uInPlane: { value: new THREE.Vector3(0, 0, 0) },
       uIsBlastHolePick: { value: false },
@@ -278,6 +280,10 @@ export class BoxInstanceLayer {
     this.uniforms.uFilterByDisplacement.value = Math.max(0, filterValue);
   }
 
+  setShowOutline(show: boolean): void {
+    this.uniforms.uShowOutline.value = show;
+  }
+
   // allow plane controller
   setPlaneController(isAllow: boolean, xyz: THREE.Vector3): void {
     this.uniforms.uAllowAnalysis.value = isAllow;
@@ -298,7 +304,6 @@ export class BoxInstanceLayer {
     this.uniforms.uIsBlastHolePick.value = true;
     this.uniforms.uBlastHole.value.copy(xyzw);
     this.uniforms.uBlastHoleRadius.value = Math.max(0, radius);
-    console.log("!!!", xyzw, radius);
   }
 
   // MBM attributes

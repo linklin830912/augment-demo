@@ -4,6 +4,7 @@ import {
   setupPerspectiveCamera,
 } from "../camera/setupCamera";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 
 export type ViewType = "xy" | "yz" | "xz" | "perspective";
 
@@ -23,7 +24,7 @@ export class ViewportRenderer {
 
   private width: number;
   private height: number;
-
+  private labelRenderer: CSS2DRenderer | null = null;
   private camera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
   private controls: OrbitControls;
   private resizeObserver: ResizeObserver;
@@ -39,9 +40,21 @@ export class ViewportRenderer {
     this.scene = scene;
     this.container = container;
     this.viewType = viewType;
-
     this.width = container.clientWidth || 1;
     this.height = container.clientHeight || 1;
+
+    if (this.viewType === "perspective") {
+      this.labelRenderer = new CSS2DRenderer();
+      this.labelRenderer.setSize(this.width, this.height);
+
+      this.labelRenderer.domElement.style.position = "absolute";
+      this.labelRenderer.domElement.style.top = "0";
+      this.labelRenderer.domElement.style.left = "0";
+      this.labelRenderer.domElement.style.pointerEvents = "none";
+      this.labelRenderer.domElement.style.zIndex = "1";
+
+      container.appendChild(this.labelRenderer.domElement);
+    }
 
     this.target = HOME_CAMERA_TARGET.clone();
 
@@ -97,6 +110,11 @@ export class ViewportRenderer {
 
   setIsStreaming(streaming: boolean) {
     this.isStreaming = streaming;
+
+    // Ensure one more paint after streaming so late-added labels/meshes appear.
+    if (!streaming) {
+      this.dirty = true;
+    }
   }
 
   setCameraFlyTo(position: THREE.Vector3, target: THREE.Vector3): void {
@@ -144,6 +162,8 @@ export class ViewportRenderer {
 
     // The scene background is used to clear the canvas.
     this.renderer.render(this.scene, this.camera);
+    if (this.viewType === "perspective")
+      this.labelRenderer?.render(this.scene, this.camera);
   }
 
   private resize(): void {
@@ -158,10 +178,12 @@ export class ViewportRenderer {
     this.height = height;
 
     this.renderer.setSize(width, height);
+    this.labelRenderer?.setSize(width, height);
 
     if (this.camera instanceof THREE.PerspectiveCamera) {
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
+      this.dirty = true;
       return;
     }
 
@@ -180,6 +202,7 @@ export class ViewportRenderer {
     this.camera.bottom = frustumCenterY - frustumHeight / 2;
 
     this.camera.updateProjectionMatrix();
+    this.dirty = true;
   }
 
   dispose(): void {
