@@ -1,10 +1,6 @@
 import * as THREE from "three";
 import { createStore } from "zustand/vanilla";
 import type { ViewportRenderer } from "./render/ViewportRenderer";
-import {
-  HOME_CAMERA_OFFSET,
-  HOME_CAMERA_TARGET,
-} from "./render/ViewportRenderer";
 
 export type ViewportId = "main" | "0" | "1" | "2";
 
@@ -117,9 +113,11 @@ export function createViewportStore() {
     },
 
     flyHome: () => {
-      const target = HOME_CAMERA_TARGET.clone();
-      const position = target.clone().add(HOME_CAMERA_OFFSET);
-      get().flyTo(position, target);
+      const { viewports } = get();
+
+      for (const id of ALL_VIEWPORT_IDS) {
+        viewports[id]?.flyHome();
+      }
     },
   }));
 }

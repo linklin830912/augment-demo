@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { BoxInstanceLayer } from "./layers/instance/BoxInstnaceLayer";
 import { mBMDataToBox } from "./layers/converter/mBMDataToBox";
+import { boxToLineSeg } from "./layers/converter/mBMDataToLineSeg";
 import type { MbmData, SurfaceData } from "../services/type";
 import { stream } from "../services/stream";
 import { surfaceDataToMesh } from "./layers/converter/surfaceDataToMesh";
@@ -12,12 +13,15 @@ import { blastHoleDataToPipe } from "./layers/converter/blastHoleDataToPipe";
 import { blastHoleDataToText } from "./layers/converter/blastHoleDataToText";
 import { LineInstanceLayer } from "./layers/instance/LineInstnaceLayer";
 import { PlaneControlLayer } from "./layers/control/PlaneControlLayer";
-import { getAnalysisBounds } from "./constants/analysisBounds";
+import {
+  getAnalysisBounds,
+  resolveAnalysisMode,
+} from "./constants/analysisBounds";
 import { ViewportRenderer } from "./render/ViewportRenderer";
 import { stringDataToPosition } from "./layers/converter/stringDataToPosition";
 import { createViewportStore } from "./viewportStore";
 import { TextLayer } from "./layers/labeling/TextLayer";
-import { CSS2DObject } from "three/examples/jsm/Addons.js";
+import { LineSegInstanceLayer } from "./layers/instance/LineSegInstnaceLayer";
 
 export class Engine {
   readonly viewportStore = createViewportStore();
@@ -85,7 +89,9 @@ export class Engine {
       new THREE.Color("#A9825A"),
     );
 
-    const mbmLayer = new BoxInstanceLayer(this.scene, 394017);
+    const capacity = 394017;
+    const mbmLayer = new BoxInstanceLayer(this.scene, capacity);
+    const memLineSegLayer = new LineSegInstanceLayer(this.scene, capacity);
 
     const preStringLayer = new LineInstanceLayer(
       this.scene,
@@ -105,8 +111,14 @@ export class Engine {
     const blastHoleLayer = new PipeInstanceLayer(this.scene);
     const textLayer = new TextLayer(this.scene);
 
-    const { surfaceMode } = this.sceneStore.getState();
-    const analysisBounds = getAnalysisBounds(surfaceMode);
+    const { surfaceMode, showSurfaceAndBoundary, showSurface } =
+      this.sceneStore.getState();
+    const analysisBounds = getAnalysisBounds(
+      resolveAnalysisMode(
+        surfaceMode,
+        showSurfaceAndBoundary && showSurface,
+      ),
+    );
 
     const planeLayer = new PlaneControlLayer(
       this.scene,
@@ -119,6 +131,7 @@ export class Engine {
     this.sceneStore.getState().setLayers({
       preSurface: preSurfaceLayer,
       mbm: mbmLayer,
+      mbmLineSeg: memLineSegLayer,
       pstSurface: pstSurfaceLayer,
       blastHole: blastHoleLayer,
       blastHoleLabel: textLayer,
@@ -160,7 +173,9 @@ export class Engine {
         onChunk: (rows) => {
           if (shouldStop()) return;
 
-          mbmLayer.addData(mBMDataToBox(rows));
+          const boxAttributes = mBMDataToBox(rows);
+          mbmLayer.addData(boxAttributes);
+          memLineSegLayer.addData(boxToLineSeg(boxAttributes));
         },
       }),
 

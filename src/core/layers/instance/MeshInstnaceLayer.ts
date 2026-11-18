@@ -1,20 +1,41 @@
 import * as THREE from "three";
+import {
+  MESH_FRAGMENT_SHADER,
+  MESH_VERTEX_SHADER,
+} from "./shaders/mesh";
 
 export interface MeshInstanceAttributes {
   vertices: Float32Array;
   indices: Uint32Array;
 }
 
+export interface MeshInstanceUniforms {
+  uColor: { value: THREE.Color };
+  uOpacity: { value: number };
+  uAllowAnalysis: { value: boolean };
+  uInPlane: { value: THREE.Vector3 };
+}
+
 export class MeshInstanceLayer {
   private mesh: THREE.Mesh;
+  private readonly uniforms: MeshInstanceUniforms;
 
   constructor(scene: THREE.Scene, color: THREE.Color) {
     const geometry = new THREE.BufferGeometry();
 
-    const material = new THREE.MeshStandardMaterial({
-      color,
+    this.uniforms = {
+      uColor: { value: color.clone() },
+      uOpacity: { value: 0.65 },
+      uAllowAnalysis: { value: false },
+      uInPlane: { value: new THREE.Vector3(0, 0, 0) },
+    };
+
+    const material = new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      uniforms: this.uniforms as any,
+      vertexShader: MESH_VERTEX_SHADER,
+      fragmentShader: MESH_FRAGMENT_SHADER,
       transparent: true,
-      opacity: 0.65,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -52,6 +73,11 @@ export class MeshInstanceLayer {
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
 
     geometry.computeVertexNormals();
+  }
+
+  setPlaneController(isAllow: boolean, xyz: THREE.Vector3): void {
+    this.uniforms.uAllowAnalysis.value = isAllow;
+    this.uniforms.uInPlane.value.copy(xyz);
   }
 
   setVisible(visible: boolean): void {

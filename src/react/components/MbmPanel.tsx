@@ -73,6 +73,16 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
     (state) => state.setShowOutline,
   );
 
+  const showMovement = useSceneStore(
+    sceneStore,
+    (state) => state.mbmShowMovement,
+  );
+
+  const setShowMovement = useSceneStore(
+    sceneStore,
+    (state) => state.setShowMovement,
+  );
+
   const gradeMinLim = useSceneStore(
     sceneStore,
     (state) => state.mbmGradeMinLim,
@@ -286,6 +296,25 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
           <span
             className={`mbm-panel__switch ${
               showOutline ? "mbm-panel__switch--on" : ""
+            }`}
+            aria-hidden="true"
+          >
+            <span className="mbm-panel__switch-thumb" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className={`mbm-panel__switch-row ${
+            showMovement ? "mbm-panel__switch-row--active" : ""
+          }`}
+          aria-pressed={showMovement}
+          onClick={() => setShowMovement(!showMovement)}
+        >
+          <span className="mbm-panel__subtitle">Show movement</span>
+          <span
+            className={`mbm-panel__switch ${
+              showMovement ? "mbm-panel__switch--on" : ""
             }`}
             aria-hidden="true"
           >

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
-export type AnalysisMode = "pre" | "pst";
+export type SurfaceMode = "pre" | "pst";
+export type AnalysisMode = "pre" | "pst" | "pre_surface" | "pst_surface";
 
 export const ANALYSIS_BOUNDS = {
   pre: {
@@ -11,7 +12,26 @@ export const ANALYSIS_BOUNDS = {
     min: new THREE.Vector3(469.96 - 5, 206.43 - 5, 40 - 5),
     max: new THREE.Vector3(618.38 + 5, 455.66 + 5, 65 + 5),
   },
+  pre_surface: {
+    min: new THREE.Vector3(-5, -5, -5),
+    max: new THREE.Vector3(750, 550, 85),
+  },
+  pst_surface: {
+    min: new THREE.Vector3(-5, -5, -5),
+    max: new THREE.Vector3(750, 550, 85),
+  },
 } as const;
+
+export function resolveAnalysisMode(
+  surfaceMode: SurfaceMode,
+  surfaceVisible: boolean,
+): AnalysisMode {
+  if (!surfaceVisible) {
+    return surfaceMode;
+  }
+
+  return surfaceMode === "pre" ? "pre_surface" : "pst_surface";
+}
 
 export function getAnalysisBounds(mode: AnalysisMode) {
   return ANALYSIS_BOUNDS[mode];

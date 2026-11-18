@@ -3,23 +3,23 @@ import { createStore } from "zustand/vanilla";
 import {
   getAnalysisBounds,
   getAnalysisCenter,
+  resolveAnalysisMode,
+  type SurfaceMode,
 } from "./constants/analysisBounds";
 import { GRADE_RANGES } from "./layers/converter/mBMDataToBox";
 import type { PlaneControlLayer } from "./layers/control/PlaneControlLayer";
 import type { BoxInstanceLayer } from "./layers/instance/BoxInstnaceLayer";
 import type { LineInstanceLayer } from "./layers/instance/LineInstnaceLayer";
+import type { LineSegInstanceLayer } from "./layers/instance/LineSegInstnaceLayer";
 import type { MeshInstanceLayer } from "./layers/instance/MeshInstnaceLayer";
 import type { PipeInstanceLayer } from "./layers/instance/PipeInstanceLayer";
 import type { TextLayer } from "./layers/labeling/TextLayer";
 import type { BlastHoleData } from "../services/type";
-import {
-  CLOSE_CAMERA_OFFSET,
-  HOME_CAMERA_OFFSET,
-} from "./render/ViewportRenderer";
+import { CLOSE_CAMERA_OFFSET } from "./render/ViewportRenderer";
 import type { ViewportStore } from "./viewportStore";
 
 export type MbmColorDisplayMode = 0 | 1;
-export type SurfaceMode = "pre" | "pst";
+export type { SurfaceMode };
 export type LayerId = "mbm" | "blastHole";
 
 export type LayerVisibility = Record<LayerId, boolean>;
@@ -37,12 +37,23 @@ const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
 export interface SceneLayers {
   preSurface: MeshInstanceLayer | null;
   mbm: BoxInstanceLayer | null;
+  mbmLineSeg: LineSegInstanceLayer | null;
   pstSurface: MeshInstanceLayer | null;
   blastHole: PipeInstanceLayer | null;
   blastHoleLabel: TextLayer | null;
   preString: LineInstanceLayer | null;
   pstString: LineInstanceLayer | null;
   plane: PlaneControlLayer | null;
+}
+
+type MbmControlLayer = BoxInstanceLayer | LineSegInstanceLayer;
+
+function forEachMbmLayer(
+  layers: Pick<SceneLayers, "mbm" | "mbmLineSeg">,
+  fn: (layer: MbmControlLayer) => void,
+): void {
+  if (layers.mbm) fn(layers.mbm);
+  if (layers.mbmLineSeg) fn(layers.mbmLineSeg);
 }
 
 function applySurfaceAndBoundaryVisibility(
@@ -60,17 +71,42 @@ function applySurfaceAndBoundaryVisibility(
   layers.pstString?.setVisible(enabled && showBoundary && !isPre);
 }
 
+function isSurfaceVisible(
+  showSurfaceAndBoundary: boolean,
+  showSurface: boolean,
+): boolean {
+  return showSurfaceAndBoundary && showSurface;
+}
+
+function syncSurfacePlaneController(
+  layers: Pick<SceneLayers, "preSurface" | "pstSurface">,
+  surfaceVisible: boolean,
+  analysisVisible: boolean,
+  position: { x: number; y: number; z: number },
+): void {
+  const allow = analysisVisible && surfaceVisible;
+  const xyz = new THREE.Vector3(position.x, position.y, position.z);
+
+  layers.preSurface?.setPlaneController(allow, xyz);
+  layers.pstSurface?.setPlaneController(allow, xyz);
+}
+
 function applyAnalysisPlane(
   plane: PlaneControlLayer | null,
-  mbm: BoxInstanceLayer | null,
-  mode: SurfaceMode,
+  layers: Pick<
+    SceneLayers,
+    "mbm" | "mbmLineSeg" | "preSurface" | "pstSurface"
+  >,
+  surfaceMode: SurfaceMode,
+  surfaceVisible: boolean,
   visible: boolean,
   position: { x: number; y: number; z: number },
 ): void {
   const xyz = new THREE.Vector3(position.x, position.y, position.z);
+  const analysisMode = resolveAnalysisMode(surfaceMode, surfaceVisible);
 
   if (plane) {
-    const bounds = getAnalysisBounds(mode);
+    const bounds = getAnalysisBounds(analysisMode);
 
     plane.setBound(bounds.min, bounds.max);
     plane.setX(position.x);
@@ -79,18 +115,29 @@ function applyAnalysisPlane(
     plane.setVisible(visible);
   }
 
-  mbm?.setPlaneController(visible, xyz);
+  forEachMbmLayer(layers, (layer) => {
+    layer.setPlaneController(visible, xyz);
+  });
+
+  syncSurfacePlaneController(layers, surfaceVisible, visible, position);
 }
 
 function syncMbmPlaneController(
-  mbm: BoxInstanceLayer | null,
+  layers: Pick<
+    SceneLayers,
+    "mbm" | "mbmLineSeg" | "preSurface" | "pstSurface"
+  >,
   visible: boolean,
+  surfaceVisible: boolean,
   position: { x: number; y: number; z: number },
 ): void {
-  mbm?.setPlaneController(
-    visible,
-    new THREE.Vector3(position.x, position.y, position.z),
-  );
+  const xyz = new THREE.Vector3(position.x, position.y, position.z);
+
+  forEachMbmLayer(layers, (layer) => {
+    layer.setPlaneController(visible, xyz);
+  });
+
+  syncSurfacePlaneController(layers, surfaceVisible, visible, position);
 }
 
 export interface SceneState {
@@ -113,12 +160,14 @@ export interface SceneState {
   mbmGradeMinLim: number;
   mbmGradeMaxLim: number;
   mbmShowOutline: boolean;
+  mbmShowMovement: boolean;
   selectedBlastHoleId: string | null;
   showBlastHoleLabels: boolean;
 
   setLayers: (layers: {
     preSurface: MeshInstanceLayer;
     mbm: BoxInstanceLayer;
+    mbmLineSeg: LineSegInstanceLayer;
     pstSurface: MeshInstanceLayer;
     blastHole: PipeInstanceLayer;
     blastHoleLabel: TextLayer;
@@ -142,6 +191,7 @@ export interface SceneState {
   setFilterByDisplacement: (filterValue: number) => void;
   setGradeLimit: (min: number, max: number) => void;
   setShowOutline: (show: boolean) => void;
+  setShowMovement: (show: boolean) => void;
   setShowBlastHoleLabels: (show: boolean) => void;
   setBlastHoleLabelPending: (bhid: string | null) => void;
   setBlastHolePick: (hole: BlastHoleData | null) => void;
@@ -154,6 +204,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
     layers: {
       preSurface: null,
       mbm: null,
+      mbmLineSeg: null,
       pstSurface: null,
       blastHole: null,
       blastHoleLabel: null,
@@ -179,12 +230,14 @@ export function createSceneStore(viewportStore: ViewportStore) {
     mbmGradeMinLim: DEFAULT_GRADE_RANGE.min,
     mbmGradeMaxLim: DEFAULT_GRADE_RANGE.max,
     mbmShowOutline: false,
+    mbmShowMovement: false,
     selectedBlastHoleId: null,
     showBlastHoleLabels: false,
 
     setLayers: ({
       preSurface,
       mbm,
+      mbmLineSeg,
       pstSurface,
       blastHole,
       blastHoleLabel,
@@ -204,28 +257,20 @@ export function createSceneStore(viewportStore: ViewportStore) {
         analysisZ,
         mbmCatIndex,
         mbmGradeIndex,
+        mbmColorDisp,
         mbmMovementProgress,
         mbmFilterByDisplacement,
         mbmGradeMinLim,
         mbmGradeMaxLim,
         mbmShowOutline,
+        mbmShowMovement,
         showBlastHoleLabels,
       } = get();
-
-      mbm.setCategoryIndex(mbmCatIndex);
-      mbm.setGradeIndex(mbmGradeIndex);
-      mbm.setMovementProgress(mbmMovementProgress);
-      mbm.setFilterByDisplacement(mbmFilterByDisplacement);
-      mbm.setGradeLimit(mbmGradeMinLim, mbmGradeMaxLim);
-      mbm.setShowOutline(mbmShowOutline);
-      mbm.setBlastHoleIntersection(null);
-      blastHoleLabel.setVisible(showBlastHoleLabels);
-      blastHoleLabel.setPending(null);
-      blastHoleLabel.setIsPicked(null);
 
       const nextLayers = {
         preSurface,
         mbm,
+        mbmLineSeg,
         pstSurface,
         blastHole,
         blastHoleLabel,
@@ -234,6 +279,25 @@ export function createSceneStore(viewportStore: ViewportStore) {
         plane,
       };
 
+      forEachMbmLayer(nextLayers, (layer) => {
+        layer.setCategoryIndex(mbmCatIndex);
+        layer.setGradeIndex(mbmGradeIndex);
+        layer.setColorDisplayMode(mbmColorDisp);
+        layer.setMovementProgress(mbmMovementProgress);
+        layer.setFilterByDisplacement(mbmFilterByDisplacement);
+        layer.setGradeLimit(mbmGradeMinLim, mbmGradeMaxLim);
+        layer.setBlastHoleIntersection(null);
+      });
+
+      // Outline exists on the box layer only.
+      mbm.setShowOutline(mbmShowOutline);
+      mbm.setVisible(layerVisibility.mbm);
+      mbmLineSeg.setVisible(layerVisibility.mbm && mbmShowMovement);
+
+      blastHoleLabel.setVisible(showBlastHoleLabels);
+      blastHoleLabel.setPending(null);
+      blastHoleLabel.setIsPicked(null);
+
       applySurfaceAndBoundaryVisibility(
         nextLayers,
         showSurfaceAndBoundary,
@@ -241,12 +305,18 @@ export function createSceneStore(viewportStore: ViewportStore) {
         showBoundary,
         surfaceMode,
       );
-      applyAnalysisPlane(plane, mbm, surfaceMode, showAnalysis, {
-        x: analysisX,
-        y: analysisY,
-        z: analysisZ,
-      });
-      mbm.setVisible(layerVisibility.mbm);
+      applyAnalysisPlane(
+        plane,
+        nextLayers,
+        surfaceMode,
+        isSurfaceVisible(showSurfaceAndBoundary, showSurface),
+        showAnalysis,
+        {
+          x: analysisX,
+          y: analysisY,
+          z: analysisZ,
+        },
+      );
       blastHole.setVisible(layerVisibility.blastHole);
 
       set({ layers: nextLayers, selectedBlastHoleId: null });
@@ -254,9 +324,13 @@ export function createSceneStore(viewportStore: ViewportStore) {
     },
 
     setLayerVisible: (id, visible) => {
-      const { layers, layerVisibility } = get();
+      const { layers, layerVisibility, mbmShowMovement } = get();
 
       layers[id]?.setVisible(visible);
+
+      if (id === "mbm") {
+        layers.mbmLineSeg?.setVisible(visible && mbmShowMovement);
+      }
 
       set({
         layerVisibility: {
@@ -268,7 +342,16 @@ export function createSceneStore(viewportStore: ViewportStore) {
     },
 
     setShowSurfaceAndBoundary: (visible) => {
-      const { layers, showSurface, showBoundary, surfaceMode } = get();
+      const {
+        layers,
+        showSurface,
+        showBoundary,
+        surfaceMode,
+        showAnalysis,
+        analysisX,
+        analysisY,
+        analysisZ,
+      } = get();
 
       applySurfaceAndBoundaryVisibility(
         layers,
@@ -277,13 +360,33 @@ export function createSceneStore(viewportStore: ViewportStore) {
         showBoundary,
         surfaceMode,
       );
+
+      if (showAnalysis) {
+        applyAnalysisPlane(
+          layers.plane,
+          layers,
+          surfaceMode,
+          isSurfaceVisible(visible, showSurface),
+          true,
+          { x: analysisX, y: analysisY, z: analysisZ },
+        );
+      }
+
       set({ showSurfaceAndBoundary: visible });
       markDirty();
     },
 
     setShowSurface: (visible) => {
-      const { layers, showSurfaceAndBoundary, showBoundary, surfaceMode } =
-        get();
+      const {
+        layers,
+        showSurfaceAndBoundary,
+        showBoundary,
+        surfaceMode,
+        showAnalysis,
+        analysisX,
+        analysisY,
+        analysisZ,
+      } = get();
 
       applySurfaceAndBoundaryVisibility(
         layers,
@@ -292,6 +395,18 @@ export function createSceneStore(viewportStore: ViewportStore) {
         showBoundary,
         surfaceMode,
       );
+
+      if (showAnalysis) {
+        applyAnalysisPlane(
+          layers.plane,
+          layers,
+          surfaceMode,
+          isSurfaceVisible(showSurfaceAndBoundary, visible),
+          true,
+          { x: analysisX, y: analysisY, z: analysisZ },
+        );
+      }
+
       set({ showSurface: visible });
       markDirty();
     },
@@ -312,14 +427,29 @@ export function createSceneStore(viewportStore: ViewportStore) {
     },
 
     setShowAnalysis: (visible) => {
-      const { layers, analysisX, analysisY, analysisZ } = get();
+      const {
+        layers,
+        surfaceMode,
+        showSurfaceAndBoundary,
+        showSurface,
+        analysisX,
+        analysisY,
+        analysisZ,
+      } = get();
 
-      layers.plane?.setVisible(visible);
-      syncMbmPlaneController(layers.mbm, visible, {
-        x: analysisX,
-        y: analysisY,
-        z: analysisZ,
-      });
+      applyAnalysisPlane(
+        layers.plane,
+        layers,
+        surfaceMode,
+        isSurfaceVisible(showSurfaceAndBoundary, showSurface),
+        visible,
+        { x: analysisX, y: analysisY, z: analysisZ },
+      );
+
+      if (visible) {
+        viewportStore.getState().flyHome();
+      }
+
       set({ showAnalysis: visible });
       markDirty();
     },
@@ -336,7 +466,12 @@ export function createSceneStore(viewportStore: ViewportStore) {
         showBoundary,
         showAnalysis,
       } = get();
-      const center = getAnalysisCenter(mode);
+      const surfaceVisible = isSurfaceVisible(
+        showSurfaceAndBoundary,
+        showSurface,
+      );
+      const analysisMode = resolveAnalysisMode(mode, surfaceVisible);
+      const center = getAnalysisCenter(analysisMode);
 
       applySurfaceAndBoundaryVisibility(
         layers,
@@ -345,7 +480,14 @@ export function createSceneStore(viewportStore: ViewportStore) {
         showBoundary,
         mode,
       );
-      applyAnalysisPlane(layers.plane, layers.mbm, mode, showAnalysis, center);
+      applyAnalysisPlane(
+        layers.plane,
+        layers,
+        mode,
+        surfaceVisible,
+        showAnalysis,
+        center,
+      );
 
       set({
         surfaceMode: mode,
@@ -357,43 +499,79 @@ export function createSceneStore(viewportStore: ViewportStore) {
     },
 
     setAnalysisX: (value) => {
-      const { layers, analysisY, analysisZ, showAnalysis } = get();
+      const {
+        layers,
+        analysisY,
+        analysisZ,
+        showAnalysis,
+        showSurfaceAndBoundary,
+        showSurface,
+      } = get();
       const next = Number.isFinite(value) ? value : get().analysisX;
 
       layers.plane?.setX(next);
-      syncMbmPlaneController(layers.mbm, showAnalysis, {
-        x: next,
-        y: analysisY,
-        z: analysisZ,
-      });
+      syncMbmPlaneController(
+        layers,
+        showAnalysis,
+        isSurfaceVisible(showSurfaceAndBoundary, showSurface),
+        {
+          x: next,
+          y: analysisY,
+          z: analysisZ,
+        },
+      );
       set({ analysisX: next });
       markDirty();
     },
 
     setAnalysisY: (value) => {
-      const { layers, analysisX, analysisZ, showAnalysis } = get();
+      const {
+        layers,
+        analysisX,
+        analysisZ,
+        showAnalysis,
+        showSurfaceAndBoundary,
+        showSurface,
+      } = get();
       const next = Number.isFinite(value) ? value : get().analysisY;
 
       layers.plane?.setY(next);
-      syncMbmPlaneController(layers.mbm, showAnalysis, {
-        x: analysisX,
-        y: next,
-        z: analysisZ,
-      });
+      syncMbmPlaneController(
+        layers,
+        showAnalysis,
+        isSurfaceVisible(showSurfaceAndBoundary, showSurface),
+        {
+          x: analysisX,
+          y: next,
+          z: analysisZ,
+        },
+      );
       set({ analysisY: next });
       markDirty();
     },
 
     setAnalysisZ: (value) => {
-      const { layers, analysisX, analysisY, showAnalysis } = get();
+      const {
+        layers,
+        analysisX,
+        analysisY,
+        showAnalysis,
+        showSurfaceAndBoundary,
+        showSurface,
+      } = get();
       const next = Number.isFinite(value) ? value : get().analysisZ;
 
       layers.plane?.setZ(next);
-      syncMbmPlaneController(layers.mbm, showAnalysis, {
-        x: analysisX,
-        y: analysisY,
-        z: next,
-      });
+      syncMbmPlaneController(
+        layers,
+        showAnalysis,
+        isSurfaceVisible(showSurfaceAndBoundary, showSurface),
+        {
+          x: analysisX,
+          y: analysisY,
+          z: next,
+        },
+      );
       set({ analysisZ: next });
       markDirty();
     },
@@ -403,7 +581,9 @@ export function createSceneStore(viewportStore: ViewportStore) {
         throw new Error("MBM category index must be between 0 and 2.");
       }
 
-      get().layers.mbm?.setCategoryIndex(val);
+      forEachMbmLayer(get().layers, (layer) => {
+        layer.setCategoryIndex(val);
+      });
 
       set({ mbmCatIndex: val });
       markDirty();
@@ -416,8 +596,10 @@ export function createSceneStore(viewportStore: ViewportStore) {
         throw new Error(`Unknown grade index: ${index}`);
       }
 
-      get().layers.mbm?.setGradeIndex(index);
-      get().layers.mbm?.setGradeLimit(range.min, range.max);
+      forEachMbmLayer(get().layers, (layer) => {
+        layer.setGradeIndex(index);
+        layer.setGradeLimit(range.min, range.max);
+      });
 
       set({
         mbmGradeIndex: index,
@@ -432,14 +614,19 @@ export function createSceneStore(viewportStore: ViewportStore) {
         throw new Error("Color display mode must be 0 or 1.");
       }
 
-      get().layers.mbm?.setColorDisplayMode(mode);
+      forEachMbmLayer(get().layers, (layer) => {
+        layer.setColorDisplayMode(mode);
+      });
       set({ mbmColorDisp: mode });
       markDirty();
     },
 
     setMovementProgress: (val) => {
       const progress = Math.min(1, Math.max(0, val));
-      get().layers.mbm?.setMovementProgress(progress);
+
+      forEachMbmLayer(get().layers, (layer) => {
+        layer.setMovementProgress(progress);
+      });
       set({ mbmMovementProgress: progress });
       markDirty();
     },
@@ -447,7 +634,9 @@ export function createSceneStore(viewportStore: ViewportStore) {
     setFilterByDisplacement: (filterValue) => {
       const value = Number.isFinite(filterValue) ? Math.max(0, filterValue) : 0;
 
-      get().layers.mbm?.setFilterByDisplacement(value);
+      forEachMbmLayer(get().layers, (layer) => {
+        layer.setFilterByDisplacement(value);
+      });
       set({ mbmFilterByDisplacement: value });
       markDirty();
     },
@@ -456,14 +645,25 @@ export function createSceneStore(viewportStore: ViewportStore) {
       const nextMin = Number.isFinite(min) ? min : get().mbmGradeMinLim;
       const nextMax = Number.isFinite(max) ? max : get().mbmGradeMaxLim;
 
-      get().layers.mbm?.setGradeLimit(nextMin, nextMax);
+      forEachMbmLayer(get().layers, (layer) => {
+        layer.setGradeLimit(nextMin, nextMax);
+      });
       set({ mbmGradeMinLim: nextMin, mbmGradeMaxLim: nextMax });
       markDirty();
     },
 
     setShowOutline: (show) => {
+      // Outline uniform exists on the box layer only.
       get().layers.mbm?.setShowOutline(show);
       set({ mbmShowOutline: show });
+      markDirty();
+    },
+
+    setShowMovement: (show) => {
+      const { layers, layerVisibility } = get();
+
+      layers.mbmLineSeg?.setVisible(layerVisibility.mbm && show);
+      set({ mbmShowMovement: show });
       markDirty();
     },
 
@@ -490,7 +690,9 @@ export function createSceneStore(viewportStore: ViewportStore) {
 
     setBlastHolePick: (hole) => {
       if (hole == null) {
-        get().layers.mbm?.setBlastHoleIntersection(null, 0);
+        forEachMbmLayer(get().layers, (layer) => {
+          layer.setBlastHoleIntersection(null, 0);
+        });
         get().layers.blastHoleLabel?.setPending(null);
         get().layers.blastHoleLabel?.setIsPicked(null);
         viewportStore.getState().flyHome();
@@ -514,7 +716,9 @@ export function createSceneStore(viewportStore: ViewportStore) {
       const position = target.clone().add(CLOSE_CAMERA_OFFSET);
       const labelId = Number(hole.BHID);
 
-      get().layers.mbm?.setBlastHoleIntersection(xyzw, radius);
+      forEachMbmLayer(get().layers, (layer) => {
+        layer.setBlastHoleIntersection(xyzw, radius);
+      });
       get().layers.blastHoleLabel?.setIsPicked(
         Number.isFinite(labelId) ? labelId : null,
       );

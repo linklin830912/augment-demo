@@ -1,4 +1,7 @@
-import { getAnalysisBounds } from "../../core/constants/analysisBounds";
+import {
+  getAnalysisBounds,
+  resolveAnalysisMode,
+} from "../../core/constants/analysisBounds";
 import type { SceneStore } from "../../core/store";
 import { useSceneStore } from "../hooks/useSceneStore";
 import "./AnalysisPanel.css";
@@ -9,6 +12,11 @@ interface AnalysisPanelProps {
 
 export function AnalysisPanel({ sceneStore }: AnalysisPanelProps) {
   const surfaceMode = useSceneStore(sceneStore, (state) => state.surfaceMode);
+  const showSurfaceAndBoundary = useSceneStore(
+    sceneStore,
+    (state) => state.showSurfaceAndBoundary,
+  );
+  const showSurface = useSceneStore(sceneStore, (state) => state.showSurface);
   const analysisX = useSceneStore(sceneStore, (state) => state.analysisX);
   const analysisY = useSceneStore(sceneStore, (state) => state.analysisY);
   const analysisZ = useSceneStore(sceneStore, (state) => state.analysisZ);
@@ -17,7 +25,12 @@ export function AnalysisPanel({ sceneStore }: AnalysisPanelProps) {
   const setAnalysisY = useSceneStore(sceneStore, (state) => state.setAnalysisY);
   const setAnalysisZ = useSceneStore(sceneStore, (state) => state.setAnalysisZ);
 
-  const bounds = getAnalysisBounds(surfaceMode);
+  const bounds = getAnalysisBounds(
+    resolveAnalysisMode(
+      surfaceMode,
+      showSurfaceAndBoundary && showSurface,
+    ),
+  );
 
   return (
     <div className="analysis-panel">

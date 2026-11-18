@@ -8,13 +8,47 @@ import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 
 export type ViewType = "xy" | "yz" | "xz" | "perspective";
 
-export const HOME_CAMERA_TARGET = new THREE.Vector3(567.65, 206.27, 40);
-export const HOME_CAMERA_OFFSET = new THREE.Vector3(550, 250, 100);
+export const HOME_CAMERA_TARGET = new THREE.Vector3(512, 330, 76);
+export const HOME_CAMERA_OFFSET = new THREE.Vector3(260, 110, 40);
 export const CLOSE_CAMERA_OFFSET = new THREE.Vector3(10, 10, 10);
 export const HOME_CAMERA_POSITION =
   HOME_CAMERA_TARGET.clone().add(HOME_CAMERA_OFFSET);
 
-export const ORTHO_DISTANCE = 100;
+export interface CameraState {
+  position: THREE.Vector3;
+  target: THREE.Vector3;
+  up: THREE.Vector3;
+  fov: number;
+  zoom: number;
+  near: number;
+  far: number;
+}
+
+export const HOME_CAMERA_STATE: CameraState = {
+  position: HOME_CAMERA_POSITION.clone(),
+  target: HOME_CAMERA_TARGET.clone(),
+  up: new THREE.Vector3(0, 0, 1),
+  fov: 50,
+  zoom: 1,
+  near: 0.1,
+  far: 10000,
+};
+
+export const ORTHO_DISTANCE = 5;
+
+interface CameraSnapshot {
+  position: THREE.Vector3;
+  target: THREE.Vector3;
+  up: THREE.Vector3;
+  zoom: number;
+  near: number;
+  far: number;
+  fov: number;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
 
 export class ViewportRenderer {
   readonly renderer: THREE.WebGLRenderer;
@@ -29,10 +63,9 @@ export class ViewportRenderer {
   private controls: OrbitControls;
   private resizeObserver: ResizeObserver;
   private viewType: ViewType;
-  private readonly target: THREE.Vector3;
   private disposed: boolean = false;
+  private homeSnapshot: CameraSnapshot;
 
-  //   private isRenderAllowed: boolean = true;
   private dirty: boolean = true;
   private isStreaming: boolean = true;
 
@@ -56,13 +89,11 @@ export class ViewportRenderer {
       container.appendChild(this.labelRenderer.domElement);
     }
 
-    this.target = HOME_CAMERA_TARGET.clone();
-
     // Camera
     this.camera =
       viewType === "perspective"
-        ? setupPerspectiveCamera(this.width, this.height, HOME_CAMERA_TARGET)
-        : setupOrthographicCamera(this.target, viewType);
+        ? setupPerspectiveCamera(this.width, this.height)
+        : setupOrthographicCamera(HOME_CAMERA_TARGET, viewType);
 
     // Renderer
     this.renderer = new THREE.WebGLRenderer({
@@ -79,7 +110,11 @@ export class ViewportRenderer {
     // Camera controls
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
 
-    this.controls.target.copy(this.target);
+    this.controls.target.copy(
+      viewType === "perspective"
+        ? HOME_CAMERA_STATE.target
+        : HOME_CAMERA_TARGET,
+    );
 
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
@@ -96,12 +131,65 @@ export class ViewportRenderer {
 
     this.controls.update();
 
+    // Freeze the post-setup camera so flyHome matches initial view exactly.
+    this.homeSnapshot = this.captureCameraSnapshot();
+
     // Resize handling
     this.resizeObserver = new ResizeObserver(() => {
       this.resize();
     });
 
     this.resizeObserver.observe(this.container);
+  }
+
+  private captureCameraSnapshot(): CameraSnapshot {
+    const snapshot: CameraSnapshot = {
+      position: this.camera.position.clone(),
+      target: this.controls.target.clone(),
+      up: this.camera.up.clone(),
+      zoom: this.camera.zoom,
+      near: this.camera.near,
+      far: this.camera.far,
+      fov: 0,
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+    };
+
+    if (this.camera instanceof THREE.PerspectiveCamera) {
+      snapshot.fov = this.camera.fov;
+    } else {
+      snapshot.left = this.camera.left;
+      snapshot.right = this.camera.right;
+      snapshot.top = this.camera.top;
+      snapshot.bottom = this.camera.bottom;
+    }
+
+    return snapshot;
+  }
+
+  private applyCameraSnapshot(snapshot: CameraSnapshot): void {
+    this.camera.position.copy(snapshot.position);
+    this.camera.up.copy(snapshot.up);
+    this.camera.zoom = snapshot.zoom;
+    this.camera.near = snapshot.near;
+    this.camera.far = snapshot.far;
+
+    if (this.camera instanceof THREE.PerspectiveCamera) {
+      this.camera.fov = snapshot.fov;
+    } else {
+      this.camera.left = snapshot.left;
+      this.camera.right = snapshot.right;
+      this.camera.top = snapshot.top;
+      this.camera.bottom = snapshot.bottom;
+    }
+
+    this.controls.target.copy(snapshot.target);
+    this.camera.lookAt(snapshot.target);
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+    this.dirty = true;
   }
 
   setIsRenderAllowed(isAllow: boolean) {
@@ -131,6 +219,10 @@ export class ViewportRenderer {
     this.dirty = true;
   }
 
+  flyHome(): void {
+    this.applyCameraSnapshot(this.homeSnapshot);
+  }
+
   private getOrthographicPosition(target: THREE.Vector3): THREE.Vector3 {
     switch (this.viewType) {
       case "xy":
@@ -138,7 +230,7 @@ export class ViewportRenderer {
       case "yz":
         return new THREE.Vector3(target.x + ORTHO_DISTANCE, target.y, target.z);
       case "xz":
-        return new THREE.Vector3(target.x, target.y - ORTHO_DISTANCE, target.z);
+        return new THREE.Vector3(target.x, target.y + ORTHO_DISTANCE, target.z);
       default:
         return target.clone().add(HOME_CAMERA_OFFSET);
     }
