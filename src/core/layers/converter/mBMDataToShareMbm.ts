@@ -1,5 +1,5 @@
 import type { MbmData } from "../../../services/type";
-import { GRADE_WIDTH } from "../instance/BoxInstnaceLayer";
+import { GRADE_WIDTH } from "../instance/MbmGroupInstanceLayer";
 import type { ShareMbmAttributes } from "../perf/ShareMbmData";
 
 export function mBMDataToShareMbm(raw: MbmData[]): ShareMbmAttributes {

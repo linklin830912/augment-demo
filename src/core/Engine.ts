@@ -1,7 +1,5 @@
 import * as THREE from "three";
 import { BoxInstanceLayer } from "./layers/instance/BoxInstnaceLayer";
-import { mBMDataToBox } from "./layers/converter/mBMDataToBox";
-import { boxToLineSeg } from "./layers/converter/mBMDataToLineSeg";
 import type { MbmData, SurfaceData } from "../services/type";
 import { stream } from "../services/stream";
 import { surfaceDataToMesh } from "./layers/converter/surfaceDataToMesh";
@@ -138,6 +136,7 @@ export class Engine {
       preString: preStringLayer,
       pstString: pstStringLayer,
       plane: planeLayer,
+      shareMbmData,
     });
 
     this.viewportStore.getState().setIsStreaming(true);
@@ -223,7 +222,36 @@ export class Engine {
       this.animationFrameId = null;
     }
 
-    // Dispose scene geometry and materials.
+    const { layers, shareMbmData } = this.sceneStore.getState();
+
+    layers.preSurface?.dispose(this.scene);
+    layers.pstSurface?.dispose(this.scene);
+    layers.mbm?.dispose(this.scene);
+    layers.mbmLineSeg?.dispose(this.scene);
+    layers.blastHole?.dispose(this.scene);
+    layers.blastHoleLabel?.dispose(this.scene);
+    layers.preString?.dispose();
+    layers.pstString?.dispose();
+    layers.plane?.dispose();
+
+    shareMbmData?.dispose();
+
+    this.sceneStore.setState({
+      layers: {
+        preSurface: null,
+        mbm: null,
+        mbmLineSeg: null,
+        pstSurface: null,
+        blastHole: null,
+        blastHoleLabel: null,
+        preString: null,
+        pstString: null,
+        plane: null,
+      },
+      shareMbmData: null,
+    });
+
+    // Dispose any remaining scene geometry and materials (e.g. leftovers).
     this.scene.traverse((object) => {
       if (
         object instanceof THREE.Mesh ||

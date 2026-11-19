@@ -41,11 +41,6 @@ export class LineInstanceLayer {
     this.geometry.computeBoundingSphere();
   }
 
-  clear(): void {
-    this.positions = [];
-    this.geometry.deleteAttribute("position");
-  }
-
   setVisible(visible: boolean): void {
     this.line.visible = visible;
   }

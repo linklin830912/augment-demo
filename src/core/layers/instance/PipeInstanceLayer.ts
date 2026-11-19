@@ -159,14 +159,6 @@ export class PipeInstanceLayer {
     this.mesh.visible = visible;
   }
 
-  setDefaultColor(color: THREE.ColorRepresentation): void {
-    this.uniforms.udefaultColor.value.set(color);
-  }
-
-  setSubdrillColor(color: THREE.ColorRepresentation): void {
-    this.uniforms.usubdrillColor.value.set(color);
-  }
-
   dispose(scene: THREE.Scene): void {
     scene.remove(this.mesh);
 

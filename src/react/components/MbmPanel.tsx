@@ -1,4 +1,4 @@
-import { GRADE_RANGES } from "../../core/layers/converter/mBMDataToBox";
+import { GRADE_RANGES } from "../../core/layers/instance/MbmGroupInstanceLayer";
 import type { SceneStore } from "../../core/store";
 import { useSceneStore } from "../hooks/useSceneStore";
 import "./MbmPanel.css";

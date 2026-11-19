@@ -28,14 +28,15 @@ void main() {
     // Apply per-instance scale and position.
     vec3 scaledPosition = position * aScales;
     vec3 instancePosition = aPositions;
+    vec3 movedPosition = aPositions;
 
     // Animate block movement from original to predicted position.
     if (uIsMbm) {
-        instancePosition += aMbmMovement * uMovementProgress;
+        movedPosition += aMbmMovement * uMovementProgress;
     }
 
     // World-space position.
-    vec3 worldPosition = instancePosition + scaledPosition;
+    vec3 worldPosition = movedPosition + scaledPosition;
 
     // Transform into view space.
     vec4 viewPosition = viewMatrix * modelMatrix * vec4(worldPosition, 1.0);

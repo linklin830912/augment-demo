@@ -1,11 +1,7 @@
 import * as THREE from "three";
 
 import { createGradeTexture } from "./createGradeTexture";
-import { GRADE_RANGES } from "../converter/mBMDataToBox";
-import {
-  GRADE_WIDTH,
-  MAX_TEXTURE_HEIGHT,
-} from "../instance/BoxInstnaceLayer_old";
+import { GRADE_WIDTH } from "../instance/MbmGroupInstanceLayer";
 
 export interface ShareMbmAttributes {
   positions: Float32Array;

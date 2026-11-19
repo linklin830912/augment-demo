@@ -6,14 +6,16 @@ import {
   resolveAnalysisMode,
   type SurfaceMode,
 } from "./constants/analysisBounds";
-import { GRADE_RANGES } from "./layers/converter/mBMDataToBox";
+import { GRADE_RANGES } from "./layers/instance/MbmGroupInstanceLayer";
 import type { PlaneControlLayer } from "./layers/control/PlaneControlLayer";
 import type { BoxInstanceLayer } from "./layers/instance/BoxInstnaceLayer";
 import type { LineInstanceLayer } from "./layers/instance/LineInstnaceLayer";
 import type { LineSegInstanceLayer } from "./layers/instance/LineSegInstnaceLayer";
+import type { MbmGroupInstanceLayer } from "./layers/instance/MbmGroupInstanceLayer";
 import type { MeshInstanceLayer } from "./layers/instance/MeshInstnaceLayer";
 import type { PipeInstanceLayer } from "./layers/instance/PipeInstanceLayer";
 import type { TextLayer } from "./layers/labeling/TextLayer";
+import type { ShareMbmData } from "./layers/perf/ShareMbmData";
 import type { BlastHoleData } from "../services/type";
 import { CLOSE_CAMERA_OFFSET } from "./render/ViewportRenderer";
 import type { ViewportStore } from "./viewportStore";
@@ -46,7 +48,7 @@ export interface SceneLayers {
   plane: PlaneControlLayer | null;
 }
 
-type MbmControlLayer = BoxInstanceLayer | LineSegInstanceLayer;
+type MbmControlLayer = MbmGroupInstanceLayer;
 
 function forEachMbmLayer(
   layers: Pick<SceneLayers, "mbm" | "mbmLineSeg">,
@@ -136,6 +138,7 @@ function syncMbmPlaneController(
 
 export interface SceneState {
   layers: SceneLayers;
+  shareMbmData: ShareMbmData | null;
   layerVisibility: LayerVisibility;
   showSurfaceAndBoundary: boolean;
   showSurface: boolean;
@@ -169,6 +172,7 @@ export interface SceneState {
     preString: LineInstanceLayer;
     pstString: LineInstanceLayer;
     plane: PlaneControlLayer;
+    shareMbmData: ShareMbmData;
   }) => void;
   setLayerVisible: (id: LayerId, visible: boolean) => void;
   setShowSurfaceAndBoundary: (visible: boolean) => void;
@@ -208,6 +212,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
       pstString: null,
       plane: null,
     },
+    shareMbmData: null,
     layerVisibility: { ...DEFAULT_LAYER_VISIBILITY },
     showSurfaceAndBoundary: true,
     showSurface: true,
@@ -241,6 +246,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
       preString,
       pstString,
       plane,
+      shareMbmData,
     }) => {
       const {
         layerVisibility,
@@ -320,7 +326,11 @@ export function createSceneStore(viewportStore: ViewportStore) {
       );
       blastHole.setVisible(layerVisibility.blastHole);
 
-      set({ layers: nextLayers, selectedBlastHoleId: null });
+      set({
+        layers: nextLayers,
+        shareMbmData,
+        selectedBlastHoleId: null,
+      });
       markDirty();
     },
 
