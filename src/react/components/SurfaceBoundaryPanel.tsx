@@ -14,6 +14,10 @@ export function SurfaceBoundaryPanel({
     sceneStore,
     (state) => state.showBoundary,
   );
+  const surfaceOpacity = useSceneStore(
+    sceneStore,
+    (state) => state.surfaceOpacity,
+  );
 
   const setShowSurface = useSceneStore(
     sceneStore,
@@ -22,6 +26,10 @@ export function SurfaceBoundaryPanel({
   const setShowBoundary = useSceneStore(
     sceneStore,
     (state) => state.setShowBoundary,
+  );
+  const setSurfaceOpacity = useSceneStore(
+    sceneStore,
+    (state) => state.setSurfaceOpacity,
   );
 
   return (
@@ -51,6 +59,26 @@ export function SurfaceBoundaryPanel({
           />
           <span>Show boundary</span>
         </label>
+      </div>
+
+      <div className="surface-boundary-panel__slider-row">
+        <div className="surface-boundary-panel__slider-header">
+          <span className="surface-boundary-panel__slider-label">Opacity</span>
+          <span className="surface-boundary-panel__slider-value">
+            {surfaceOpacity.toFixed(2)}
+          </span>
+        </div>
+        <input
+          className="surface-boundary-panel__slider"
+          type="range"
+          min={0}
+          max={1}
+          step={0.01}
+          value={surfaceOpacity}
+          disabled={!showSurface}
+          aria-label="Surface opacity"
+          onChange={(event) => setSurfaceOpacity(Number(event.target.value))}
+        />
       </div>
     </div>
   );

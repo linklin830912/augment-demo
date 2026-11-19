@@ -114,10 +114,7 @@ export class Engine {
     const { surfaceMode, showSurfaceAndBoundary, showSurface } =
       this.sceneStore.getState();
     const analysisBounds = getAnalysisBounds(
-      resolveAnalysisMode(
-        surfaceMode,
-        showSurfaceAndBoundary && showSurface,
-      ),
+      resolveAnalysisMode(surfaceMode, showSurfaceAndBoundary && showSurface),
     );
 
     const planeLayer = new PlaneControlLayer(

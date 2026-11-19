@@ -7,9 +7,7 @@ import {
   LINE_SEG_FRAGMENT_SHADER,
   LINE_SEG_VERTEX_SHADER,
 } from "./shaders/lineseg";
-
-export const GRADE_WIDTH = 11;
-const MAX_TEXTURE_HEIGHT = 16384;
+import { GRADE_WIDTH, MAX_TEXTURE_HEIGHT } from "./BoxInstnaceLayer";
 
 export interface LineSegInstanceAttributes {
   startPositions: Float32Array;

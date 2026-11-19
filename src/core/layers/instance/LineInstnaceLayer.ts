@@ -46,10 +46,6 @@ export class LineInstanceLayer {
     this.geometry.deleteAttribute("position");
   }
 
-  setColor(color: THREE.Color): void {
-    this.material.color.copy(color);
-  }
-
   setVisible(visible: boolean): void {
     this.line.visible = visible;
   }

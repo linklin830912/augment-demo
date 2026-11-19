@@ -21,12 +21,6 @@ export const GRADE_RANGES: Record<
   8: { min: 0, max: 2, index: 10 },
 };
 
-export const CATEGORY_RANGES: Record<string, { min: number; max: number }> = {
-  cat_2: { min: 1, max: 5 },
-  cat_3: { min: 1, max: 6 },
-  cat_1: { min: 1, max: 6 },
-};
-
 export function mBMDataToBox(raw: MbmData[]): BoxInstanceAttributes {
   const count = raw.length;
 

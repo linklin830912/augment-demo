@@ -1,7 +1,5 @@
 import * as THREE from "three";
-
-const GRADE_WIDTH = 11;
-const MAX_TEXTURE_HEIGHT = 16384;
+import { GRADE_WIDTH, MAX_TEXTURE_HEIGHT } from "../instance/BoxInstnaceLayer";
 
 export function createGradeTexture(
   grades: Float32Array,

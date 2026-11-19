@@ -36,9 +36,7 @@ void main() {
     vWorldPosition = (modelMatrix * transformed).xyz;
     vWorldCenter = (modelMatrix * transformedCenter).xyz;
 
-    mat3 normalMatrix = transpose(
-        inverse(mat3(modelViewMatrix * instanceMatrix))
-    );
+    mat3 normalMatrix = mat3(modelViewMatrix * instanceMatrix);
 
     vNormal = normalize(normalMatrix * normal);
 

@@ -4,7 +4,7 @@ import { createGradeTexture } from "../perf/createGradeTexture";
 import { GRADE_RANGES } from "../converter/mBMDataToBox";
 
 export const GRADE_WIDTH = 11;
-const MAX_TEXTURE_HEIGHT = 16384;
+export const MAX_TEXTURE_HEIGHT = 16384;
 
 export interface BoxInstanceAttributes {
   positions: Float32Array;
@@ -398,15 +398,6 @@ export class BoxInstanceLayer {
   // Visibility
   setVisible(visible: boolean): void {
     this.mesh.visible = visible;
-  }
-
-  // Information
-  getCount(): number {
-    return this.count;
-  }
-
-  getCapacity(): number {
-    return this.capacity;
   }
 
   // Dispose

@@ -184,18 +184,6 @@ export class PlaneControlLayer {
     this.zLine.visible = visible;
   }
 
-  getPlanes() {
-    return {
-      xy: this.xyPlane,
-      yz: this.yzPlane,
-      xz: this.xzPlane,
-    };
-  }
-
-  getBound(): THREE.Box3 {
-    return this.bounds.clone();
-  }
-
   dispose(): void {
     for (const plane of [this.xyPlane, this.yzPlane, this.xzPlane]) {
       plane.geometry.dispose();

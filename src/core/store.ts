@@ -146,6 +146,7 @@ export interface SceneState {
   showSurfaceAndBoundary: boolean;
   showSurface: boolean;
   showBoundary: boolean;
+  surfaceOpacity: number;
   showAnalysis: boolean;
   surfaceMode: SurfaceMode;
   analysisX: number;
@@ -179,6 +180,7 @@ export interface SceneState {
   setShowSurfaceAndBoundary: (visible: boolean) => void;
   setShowSurface: (visible: boolean) => void;
   setShowBoundary: (visible: boolean) => void;
+  setSurfaceOpacity: (opacity: number) => void;
   setShowAnalysis: (visible: boolean) => void;
   setSurfaceMode: (mode: SurfaceMode) => void;
   setAnalysisX: (value: number) => void;
@@ -216,6 +218,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
     showSurfaceAndBoundary: true,
     showSurface: true,
     showBoundary: true,
+    surfaceOpacity: 0.65,
     showAnalysis: false,
     surfaceMode: DEFAULT_SURFACE_MODE,
     analysisX: DEFAULT_ANALYSIS_CENTER.x,
@@ -250,6 +253,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
         showSurfaceAndBoundary,
         showSurface,
         showBoundary,
+        surfaceOpacity,
         showAnalysis,
         surfaceMode,
         analysisX,
@@ -293,6 +297,9 @@ export function createSceneStore(viewportStore: ViewportStore) {
       mbm.setShowOutline(mbmShowOutline);
       mbm.setVisible(layerVisibility.mbm);
       mbmLineSeg.setVisible(layerVisibility.mbm && mbmShowMovement);
+
+      preSurface.setOpacity(surfaceOpacity);
+      pstSurface.setOpacity(surfaceOpacity);
 
       blastHoleLabel.setVisible(showBlastHoleLabels);
       blastHoleLabel.setPending(null);
@@ -423,6 +430,16 @@ export function createSceneStore(viewportStore: ViewportStore) {
         surfaceMode,
       );
       set({ showBoundary: visible });
+      markDirty();
+    },
+
+    setSurfaceOpacity: (opacity) => {
+      const next = Math.min(1, Math.max(0, Number.isFinite(opacity) ? opacity : 0.65));
+      const { layers } = get();
+
+      layers.preSurface?.setOpacity(next);
+      layers.pstSurface?.setOpacity(next);
+      set({ surfaceOpacity: next });
       markDirty();
     },
 
