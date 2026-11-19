@@ -1,13 +1,12 @@
 export const BOX_VERTEX_SHADER = `
-
 in uint aInstanceIndex;
 in uvec3 aCategories;
 
-uniform int uCatIndex;
-uniform int uColorDisp;
-
-// MBM movement
+in vec3 aPositions;
+in vec3 aScales;
 in vec3 aMbmMovement;
+
+uniform int uCatIndex;
 uniform bool uIsMbm;
 uniform float uMovementProgress;
 
@@ -22,27 +21,89 @@ out vec3 vWorldCenter;
 void main() {
     vInstanceIndex = aInstanceIndex;
     vCategory = aCategories[uCatIndex];
+
     vDisplacement = length(aMbmMovement);
     vLocalPosition = position;
 
-    vec4 transformed = instanceMatrix * vec4(position, 1.0);
-    vec4 transformedCenter = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    // Apply per-instance scale and position.
+    vec3 scaledPosition = position * aScales;
+    vec3 instancePosition = aPositions;
 
-    // Animate block movement from original to predicted position
+    // Animate block movement from original to predicted position.
     if (uIsMbm) {
-        transformed.xyz += aMbmMovement * uMovementProgress;
+        instancePosition += aMbmMovement * uMovementProgress;
     }
 
-    vWorldPosition = (modelMatrix * transformed).xyz;
-    vWorldCenter = (modelMatrix * transformedCenter).xyz;
+    // World-space position.
+    vec3 worldPosition = instancePosition + scaledPosition;
 
-    mat3 normalMatrix = mat3(modelViewMatrix * instanceMatrix);
+    // Transform into view space.
+    vec4 viewPosition = viewMatrix * modelMatrix * vec4(worldPosition, 1.0);
 
-    vNormal = normalize(normalMatrix * normal);
+    vWorldPosition = (modelMatrix * vec4(worldPosition, 1.0)).xyz;
+    vWorldCenter = (modelMatrix * vec4(instancePosition, 1.0)).xyz;
 
-    gl_Position = projectionMatrix * modelViewMatrix * transformed;
+    // Normal transformation for non-uniform instance scale.
+    mat3 instanceNormalMatrix = mat3(
+        modelMatrix * mat4(
+            1.0 / aScales.x, 0.0, 0.0, 0.0,
+            0.0, 1.0 / aScales.y, 0.0, 0.0,
+            0.0, 0.0, 1.0 / aScales.z, 0.0,
+            0.0, 0.0, 0.0, 1.0
+        )
+    );
+
+    vNormal = normalize(instanceNormalMatrix * normal);
+
+    gl_Position = projectionMatrix * viewPosition;
 }
 `;
+
+// export const BOX_VERTEX_SHADER = `
+
+// in uint aInstanceIndex;
+// in uvec3 aCategories;
+
+// uniform int uCatIndex;
+// uniform int uColorDisp;
+
+// // MBM movement
+// in vec3 aMbmMovement;
+// uniform bool uIsMbm;
+// uniform float uMovementProgress;
+
+// flat out uint vCategory;
+// flat out uint vInstanceIndex;
+// out float vDisplacement;
+// out vec3 vNormal;
+// out vec3 vLocalPosition;
+// out vec3 vWorldPosition;
+// out vec3 vWorldCenter;
+
+// void main() {
+//     vInstanceIndex = aInstanceIndex;
+//     vCategory = aCategories[uCatIndex];
+//     vDisplacement = length(aMbmMovement);
+//     vLocalPosition = position;
+
+//     vec4 transformed = instanceMatrix * vec4(position, 1.0);
+//     vec4 transformedCenter = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+
+//     // Animate block movement from original to predicted position
+//     if (uIsMbm) {
+//         transformed.xyz += aMbmMovement * uMovementProgress;
+//     }
+
+//     vWorldPosition = (modelMatrix * transformed).xyz;
+//     vWorldCenter = (modelMatrix * transformedCenter).xyz;
+
+//     mat3 normalMatrix = mat3(modelViewMatrix * instanceMatrix);
+
+//     vNormal = normalize(normalMatrix * normal);
+
+//     gl_Position = projectionMatrix * modelViewMatrix * transformed;
+// }
+// `;
 
 export const BOX_FRAGMENT_SHADER = `
 precision highp float;

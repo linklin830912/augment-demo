@@ -93,10 +93,7 @@ function syncSurfacePlaneController(
 
 function applyAnalysisPlane(
   plane: PlaneControlLayer | null,
-  layers: Pick<
-    SceneLayers,
-    "mbm" | "mbmLineSeg" | "preSurface" | "pstSurface"
-  >,
+  layers: Pick<SceneLayers, "mbm" | "mbmLineSeg" | "preSurface" | "pstSurface">,
   surfaceMode: SurfaceMode,
   surfaceVisible: boolean,
   visible: boolean,
@@ -123,10 +120,7 @@ function applyAnalysisPlane(
 }
 
 function syncMbmPlaneController(
-  layers: Pick<
-    SceneLayers,
-    "mbm" | "mbmLineSeg" | "preSurface" | "pstSurface"
-  >,
+  layers: Pick<SceneLayers, "mbm" | "mbmLineSeg" | "preSurface" | "pstSurface">,
   visible: boolean,
   surfaceVisible: boolean,
   position: { x: number; y: number; z: number },
@@ -434,7 +428,10 @@ export function createSceneStore(viewportStore: ViewportStore) {
     },
 
     setSurfaceOpacity: (opacity) => {
-      const next = Math.min(1, Math.max(0, Number.isFinite(opacity) ? opacity : 0.65));
+      const next = Math.min(
+        1,
+        Math.max(0, Number.isFinite(opacity) ? opacity : 0.65),
+      );
       const { layers } = get();
 
       layers.preSurface?.setOpacity(next);

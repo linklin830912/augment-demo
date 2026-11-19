@@ -7,7 +7,8 @@ import {
   LINE_SEG_FRAGMENT_SHADER,
   LINE_SEG_VERTEX_SHADER,
 } from "./shaders/lineseg";
-import { GRADE_WIDTH, MAX_TEXTURE_HEIGHT } from "./BoxInstnaceLayer";
+import { GRADE_WIDTH, MAX_TEXTURE_HEIGHT } from "./BoxInstnaceLayer_old";
+import type { ShareMbmData } from "../perf/ShareMbmData";
 
 export interface LineSegInstanceAttributes {
   startPositions: Float32Array;
@@ -45,15 +46,15 @@ export class LineSegInstanceLayer {
   private readonly line: THREE.LineSegments;
   private readonly geometry: THREE.InstancedBufferGeometry;
 
-  private readonly gradeTexture: THREE.DataArrayTexture;
+  // private readonly gradeTexture: THREE.DataArrayTexture;
   private readonly uniforms: LineSegInstanceUniforms;
 
-  private readonly capacity: number;
-  private count = 0;
+  // private readonly capacity: number;
+  // private count = 0;
 
-  private readonly startPositions: Float32Array;
-  private readonly endPositions: Float32Array;
-  private readonly categories: Uint32Array;
+  // private readonly startPositions: Float32Array;
+  // private readonly endPositions: Float32Array;
+  // private readonly categories: Uint32Array;
 
   private mbm?: {
     indices: Int32Array;
@@ -61,27 +62,18 @@ export class LineSegInstanceLayer {
     movement: Float32Array;
   };
 
-  constructor(scene: THREE.Scene, capacity: number) {
-    if (!Number.isInteger(capacity) || capacity <= 0) {
-      throw new Error("Invalid instance capacity.");
-    }
+  private readonly positionAttribute: THREE.InstancedBufferAttribute;
+  // private readonly scaleAttribute: THREE.InstancedBufferAttribute;
+  private readonly categoryAttribute: THREE.InstancedBufferAttribute;
+  private readonly mbmIndiceAttribute: THREE.InstancedBufferAttribute;
+  private readonly mbmPositionAttribute: THREE.InstancedBufferAttribute;
+  private readonly mbmBearingAttribute: THREE.InstancedBufferAttribute;
+  private readonly mbmMmovementAttribute: THREE.InstancedBufferAttribute;
 
-    this.capacity = capacity;
+  constructor(scene: THREE.Scene, data: ShareMbmData) {
+    const { instanceIndices, attributes, uniforms } = data.getSharedData();
 
-    const layerCount = Math.ceil(capacity / MAX_TEXTURE_HEIGHT);
-
-    if (layerCount > 256) {
-      throw new Error("Grade texture exceeds supported layer capacity.");
-    }
-
-    // Per-instance CPU buffers.
-    this.startPositions = new Float32Array(capacity * 3);
-    this.endPositions = new Float32Array(capacity * 3);
-    this.categories = new Uint32Array(capacity * 3);
-
-    // Instanced geometry: two vertices define one line segment.
     this.geometry = new THREE.InstancedBufferGeometry();
-
     this.geometry.setAttribute(
       "position",
       new THREE.Float32BufferAttribute(
@@ -99,82 +91,61 @@ export class LineSegInstanceLayer {
 
     this.geometry.instanceCount = 0;
 
-    // Start positions.
-    const startPositionAttribute = new THREE.InstancedBufferAttribute(
-      this.startPositions,
-      3,
-    );
-
-    startPositionAttribute.setUsage(THREE.DynamicDrawUsage);
-
-    this.geometry.setAttribute("aStartPosition", startPositionAttribute);
-
-    // End positions.
-    const endPositionAttribute = new THREE.InstancedBufferAttribute(
-      this.endPositions,
-      3,
-    );
-
-    endPositionAttribute.setUsage(THREE.DynamicDrawUsage);
-
-    this.geometry.setAttribute("aEndPosition", endPositionAttribute);
-
-    // Instance index.
-    const instanceIndices = new Uint32Array(capacity);
-
-    for (let i = 0; i < capacity; i++) {
-      instanceIndices[i] = i;
-    }
-
     const indexAttribute = new THREE.InstancedBufferAttribute(
       instanceIndices,
       1,
       false,
     );
-
     indexAttribute.setUsage(THREE.StaticDrawUsage);
     indexAttribute.gpuType = THREE.IntType;
-
     this.geometry.setAttribute("aInstanceIndex", indexAttribute);
 
-    // Categories.
-    const categoryAttribute = new THREE.InstancedBufferAttribute(
-      this.categories,
+    this.positionAttribute = new THREE.InstancedBufferAttribute(
+      attributes.positions,
+      3,
+    );
+    this.positionAttribute.setUsage(THREE.DynamicDrawUsage);
+    this.geometry.setAttribute("aPositions", this.positionAttribute);
+
+    this.categoryAttribute = new THREE.InstancedBufferAttribute(
+      attributes.categories,
       3,
       false,
+      1,
     );
 
-    categoryAttribute.setUsage(THREE.DynamicDrawUsage);
-    categoryAttribute.gpuType = THREE.IntType;
+    this.categoryAttribute.setUsage(THREE.DynamicDrawUsage);
+    this.geometry.setAttribute("aCategories", this.categoryAttribute);
 
-    this.geometry.setAttribute("aCategories", categoryAttribute);
+    this.mbmIndiceAttribute = new THREE.InstancedBufferAttribute(
+      attributes.mbm.indices,
+      2,
+    );
+    this.mbmIndiceAttribute.setUsage(THREE.DynamicDrawUsage);
+    this.geometry.setAttribute("aMbmIndices", this.mbmIndiceAttribute);
 
-    // Grade texture.
-    this.gradeTexture = createGradeTexture(new Float32Array(0), capacity);
+    this.mbmPositionAttribute = new THREE.InstancedBufferAttribute(
+      attributes.mbm.position,
+      3,
+    );
+    this.mbmPositionAttribute.setUsage(THREE.DynamicDrawUsage);
+    this.geometry.setAttribute("aMbmPosition", this.mbmPositionAttribute);
 
-    // Uniforms.
-    this.uniforms = {
-      uFilterByDisplacement: { value: 0 },
-      uCatIndex: { value: 0 },
-      uColorDisp: { value: 0 },
+    this.mbmBearingAttribute = new THREE.InstancedBufferAttribute(
+      attributes.mbm.bearings,
+      3,
+    );
+    this.mbmBearingAttribute.setUsage(THREE.DynamicDrawUsage);
+    this.geometry.setAttribute("aMbmBearings", this.mbmBearingAttribute);
 
-      uGradeTexture: { value: this.gradeTexture },
-      uGradeIndex: { value: 0 },
-      uGradeMin: { value: 0 },
-      uGradeMax: { value: 100 },
-      uGradeMinLim: { value: 0 },
-      uGradeMaxLim: { value: 100 },
+    this.mbmMmovementAttribute = new THREE.InstancedBufferAttribute(
+      attributes.mbm.movement,
+      3,
+    );
+    this.mbmMmovementAttribute.setUsage(THREE.DynamicDrawUsage);
+    this.geometry.setAttribute("aMbmMovement", this.mbmMmovementAttribute);
 
-      uIsMbm: { value: false },
-      uMovementProgress: { value: 0 },
-
-      uAllowAnalysis: { value: false },
-      uInPlane: { value: new THREE.Vector3(0, 0, 0) },
-
-      uIsBlastHolePick: { value: false },
-      uBlastHole: { value: new THREE.Vector4(0, 0, 0, 0) },
-      uBlastHoleRadius: { value: 0 },
-    };
+    this.uniforms = uniforms;
 
     // Material.
     const material = new THREE.ShaderMaterial({
@@ -190,90 +161,28 @@ export class LineSegInstanceLayer {
   }
 
   // Add streaming batch.
-  addData(data: LineSegInstanceAttributes): void {
-    if (data.startPositions.length % 3 !== 0) {
-      throw new Error("startPositions length must be divisible by 3.");
-    }
+  addData(start: number, end: number): void {
+    const batchCount = end - start;
 
-    const batchCount = data.startPositions.length / 3;
+    this.positionAttribute.addUpdateRange(start * 3, batchCount * 3);
+    this.positionAttribute.needsUpdate = true;
 
-    if (data.categories.length !== batchCount * 3) {
-      throw new Error("Invalid category attribute length.");
-    }
+    this.categoryAttribute.addUpdateRange(start * 3, batchCount * 3);
+    this.categoryAttribute.needsUpdate = true;
 
-    if (data.grades.length !== batchCount * GRADE_WIDTH) {
-      throw new Error("Invalid grade attribute length.");
-    }
+    this.mbmIndiceAttribute.addUpdateRange(start * 2, batchCount * 2);
+    this.mbmIndiceAttribute.needsUpdate = true;
 
-    if (data.mbm) {
-      if (
-        data.mbm.indices.length !== batchCount * 2 ||
-        data.mbm.endPositions.length !== batchCount * 3 ||
-        data.mbm.bearings.length !== batchCount * 3 ||
-        data.mbm.movement.length !== batchCount * 3
-      ) {
-        throw new Error("Invalid MBM attribute lengths.");
-      }
-    }
+    this.mbmPositionAttribute.addUpdateRange(start * 3, batchCount * 3);
+    this.mbmPositionAttribute.needsUpdate = true;
 
-    const start = this.count;
-    const end = start + batchCount;
+    this.mbmBearingAttribute.addUpdateRange(start * 3, batchCount * 3);
+    this.mbmBearingAttribute.needsUpdate = true;
 
-    if (end > this.capacity) {
-      throw new Error(
-        `Line segment instance capacity exceeded: ${end}/${this.capacity}`,
-      );
-    }
+    this.mbmMmovementAttribute.addUpdateRange(start * 3, batchCount * 3);
+    this.mbmMmovementAttribute.needsUpdate = true;
 
-    // 1. Start positions.
-    this.startPositions.set(data.startPositions, start * 3);
-
-    const startPositionAttribute = this.geometry.getAttribute(
-      "aStartPosition",
-    ) as THREE.InstancedBufferAttribute;
-
-    startPositionAttribute.addUpdateRange(start * 3, batchCount * 3);
-
-    startPositionAttribute.needsUpdate = true;
-
-    // 2. Default end positions.
-    // Until MBM data is available, use the start position.
-    this.endPositions.set(data.startPositions, start * 3);
-
-    const endPositionAttribute = this.geometry.getAttribute(
-      "aEndPosition",
-    ) as THREE.InstancedBufferAttribute;
-
-    endPositionAttribute.addUpdateRange(start * 3, batchCount * 3);
-
-    endPositionAttribute.needsUpdate = true;
-
-    // 3. Categories.
-    this.categories.set(data.categories, start * 3);
-
-    const categoryAttribute = this.geometry.getAttribute(
-      "aCategories",
-    ) as THREE.InstancedBufferAttribute;
-
-    categoryAttribute.addUpdateRange(start * 3, batchCount * 3);
-
-    categoryAttribute.needsUpdate = true;
-
-    // 4. Grade texture.
-    const textureData = this.gradeTexture.image.data as Float32Array;
-
-    textureData.set(data.grades, start * GRADE_WIDTH);
-
-    this.gradeTexture.needsUpdate = true;
-
-    // 5. MBM attributes.
-    if (data.mbm) {
-      this.updateMBM(data.mbm, start, batchCount);
-    }
-
-    // 6. Update active instance count.
-    this.count = end;
-    this.geometry.instanceCount = this.count;
+    this.geometry.instanceCount = end;
   }
 
   // Category.
@@ -337,108 +246,9 @@ export class LineSegInstanceLayer {
     this.uniforms.uBlastHoleRadius.value = Math.max(0, radius);
   }
 
-  // MBM attributes.
-  private updateMBM(
-    data: NonNullable<LineSegInstanceAttributes["mbm"]>,
-    start: number,
-    batchCount: number,
-  ): void {
-    if (!this.mbm) {
-      this.mbm = {
-        indices: new Int32Array(this.capacity * 2),
-        bearings: new Float32Array(this.capacity * 3),
-        movement: new Float32Array(this.capacity * 3),
-      };
-
-      const indicesAttribute = new THREE.InstancedBufferAttribute(
-        this.mbm.indices,
-        2,
-      );
-
-      const bearingsAttribute = new THREE.InstancedBufferAttribute(
-        this.mbm.bearings,
-        3,
-      );
-
-      const movementAttribute = new THREE.InstancedBufferAttribute(
-        this.mbm.movement,
-        3,
-      );
-
-      indicesAttribute.setUsage(THREE.DynamicDrawUsage);
-      bearingsAttribute.setUsage(THREE.DynamicDrawUsage);
-      movementAttribute.setUsage(THREE.DynamicDrawUsage);
-
-      indicesAttribute.gpuType = THREE.IntType;
-
-      this.geometry.setAttribute("aMbmIndices", indicesAttribute);
-
-      this.geometry.setAttribute("aMbmBearings", bearingsAttribute);
-
-      this.geometry.setAttribute("aMbmMovement", movementAttribute);
-
-      this.uniforms.uIsMbm.value = true;
-    }
-
-    // Update endpoint positions.
-    this.endPositions.set(data.endPositions, start * 3);
-
-    const endPositionAttribute = this.geometry.getAttribute(
-      "aEndPosition",
-    ) as THREE.InstancedBufferAttribute;
-
-    endPositionAttribute.addUpdateRange(start * 3, batchCount * 3);
-
-    endPositionAttribute.needsUpdate = true;
-
-    // Update MBM index, bearing, and movement data.
-    this.mbm.indices.set(data.indices, start * 2);
-
-    this.mbm.bearings.set(data.bearings, start * 3);
-
-    this.mbm.movement.set(data.movement, start * 3);
-
-    const updates = [
-      {
-        name: "aMbmIndices",
-        offset: start * 2,
-        count: batchCount * 2,
-      },
-      {
-        name: "aMbmBearings",
-        offset: start * 3,
-        count: batchCount * 3,
-      },
-      {
-        name: "aMbmMovement",
-        offset: start * 3,
-        count: batchCount * 3,
-      },
-    ];
-
-    for (const update of updates) {
-      const attribute = this.geometry.getAttribute(
-        update.name,
-      ) as THREE.InstancedBufferAttribute;
-
-      attribute.addUpdateRange(update.offset, update.count);
-
-      attribute.needsUpdate = true;
-    }
-  }
-
   // Visibility.
   setVisible(visible: boolean): void {
     this.line.visible = visible;
-  }
-
-  // Information.
-  getCount(): number {
-    return this.count;
-  }
-
-  getCapacity(): number {
-    return this.capacity;
   }
 
   // Dispose.
@@ -454,7 +264,5 @@ export class LineSegInstanceLayer {
     } else {
       material.dispose();
     }
-
-    this.gradeTexture.dispose();
   }
 }

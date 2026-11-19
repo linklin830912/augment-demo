@@ -1,5 +1,5 @@
 import type { BoxInstanceAttributes } from "../instance/BoxInstnaceLayer";
-import type { LineSegInstanceAttributes } from "../instance/LineSegInstnaceLayer";
+import type { LineSegInstanceAttributes } from "../instance/LineSegInstnaceLayer_old";
 
 export function boxToLineSeg(
   box: BoxInstanceAttributes,

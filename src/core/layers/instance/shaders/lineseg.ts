@@ -5,8 +5,8 @@ precision highp int;
 in uint aInstanceIndex;
 in uvec3 aCategories;
 
-in vec3 aStartPosition;
-in vec3 aEndPosition;
+in vec3 aPositions;
+in vec3 aMbmPosition;
 
 // MBM movement
 in vec3 aMbmMovement;
@@ -36,13 +36,13 @@ void main() {
         : 0.0;
 
     vec3 animatedEndPosition = mix(
-        aStartPosition,
-        aEndPosition,
+        aPositions,
+        aMbmPosition,
         progress
     );
 
     vec3 finalPosition = mix(
-        aStartPosition,
+        aPositions,
         animatedEndPosition,
         clamp(position.x, 0.0, 1.0)
     );
@@ -51,7 +51,7 @@ void main() {
     vec4 worldPosition = modelMatrix * vec4(finalPosition, 1.0);
 
     vWorldPosition = worldPosition.xyz;
-    vWorldCenter = aStartPosition;
+    vWorldCenter = aPositions;
 
     // Transform into clip space.
     gl_Position = projectionMatrix

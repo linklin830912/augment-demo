@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { BOX_FRAGMENT_SHADER, BOX_VERTEX_SHADER } from "./shaders/box";
 import { createGradeTexture } from "../perf/createGradeTexture";
 import { GRADE_RANGES } from "../converter/mBMDataToBox";
+import type { ShareMbmData, ShareMbmDataAttUni } from "../perf/ShareMbmData";
 
 export const GRADE_WIDTH = 11;
 export const MAX_TEXTURE_HEIGHT = 16384;
@@ -10,9 +11,7 @@ export interface BoxInstanceAttributes {
   positions: Float32Array;
   scales: Float32Array;
   categories: Uint32Array;
-  grades: Float32Array;
-
-  mbm?: {
+  mbm: {
     indices: Int32Array;
     position: Float32Array;
     bearings: Float32Array;
@@ -44,95 +43,84 @@ export interface BoxInstanceUniforms {
 
 export class BoxInstanceLayer {
   private readonly mesh: THREE.InstancedMesh;
-  private readonly gradeTexture: THREE.DataArrayTexture;
   private readonly uniforms: BoxInstanceUniforms;
+  private readonly positionAttribute: THREE.InstancedBufferAttribute;
+  private readonly scaleAttribute: THREE.InstancedBufferAttribute;
+  private readonly categoryAttribute: THREE.InstancedBufferAttribute;
+  private readonly mbmIndiceAttribute: THREE.InstancedBufferAttribute;
+  private readonly mbmPositionAttribute: THREE.InstancedBufferAttribute;
+  private readonly mbmBearingAttribute: THREE.InstancedBufferAttribute;
+  private readonly mbmMmovementAttribute: THREE.InstancedBufferAttribute;
 
-  private readonly capacity: number;
-  private count = 0;
+  // private readonly dummy = new THREE.Object3D();
 
-  private readonly categories: Uint32Array;
+  constructor(scene: THREE.Scene, shareMbmData: ShareMbmData) {
+    const { instanceIndices, capacity, attributes, uniforms } =
+      shareMbmData.getSharedData();
 
-  private mbm?: {
-    indices: Int32Array;
-    position: Float32Array;
-    bearings: Float32Array;
-    movement: Float32Array;
-  };
-
-  private readonly dummy = new THREE.Object3D();
-
-  constructor(scene: THREE.Scene, capacity: number) {
-    if (!Number.isInteger(capacity) || capacity <= 0) {
-      throw new Error("Invalid instance capacity.");
-    }
-
-    this.capacity = capacity;
-
-    const layerCount = Math.ceil(capacity / MAX_TEXTURE_HEIGHT);
-
-    if (layerCount > 256) {
-      throw new Error("Grade texture exceeds supported layer capacity.");
-    }
-
-    // Geometry
     const geometry = new THREE.BoxGeometry(1, 1, 1);
-
-    // Instance index
-    const instanceIndices = new Uint32Array(capacity);
-
-    for (let i = 0; i < capacity; i++) {
-      instanceIndices[i] = i;
-    }
-
     const indexAttribute = new THREE.InstancedBufferAttribute(
       instanceIndices,
       1,
       false,
     );
-
     indexAttribute.setUsage(THREE.StaticDrawUsage);
     indexAttribute.gpuType = THREE.IntType;
-
     geometry.setAttribute("aInstanceIndex", indexAttribute);
 
-    // Categories
-    this.categories = new Uint32Array(capacity * 3);
+    this.positionAttribute = new THREE.InstancedBufferAttribute(
+      attributes.positions,
+      3,
+    );
+    this.positionAttribute.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute("aPositions", this.positionAttribute);
 
-    const categoryAttribute = new THREE.InstancedBufferAttribute(
-      this.categories,
+    this.scaleAttribute = new THREE.InstancedBufferAttribute(
+      attributes.scales,
+      3,
+    );
+    this.scaleAttribute.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute("aScales", this.scaleAttribute);
+
+    this.categoryAttribute = new THREE.InstancedBufferAttribute(
+      attributes.categories,
       3,
       false,
       1,
     );
 
-    categoryAttribute.setUsage(THREE.DynamicDrawUsage);
-    geometry.setAttribute("aCategories", categoryAttribute);
+    this.categoryAttribute.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute("aCategories", this.categoryAttribute);
 
-    // Grade texture
-    this.gradeTexture = createGradeTexture(new Float32Array(0), capacity);
+    this.mbmIndiceAttribute = new THREE.InstancedBufferAttribute(
+      attributes.mbm.indices,
+      2,
+    );
+    this.mbmIndiceAttribute.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute("aMbmIndices", this.mbmIndiceAttribute);
 
-    // Uniforms
-    this.uniforms = {
-      uFilterByDisplacement: { value: 0 },
-      uCatIndex: { value: 0 },
-      uColorDisp: { value: 0 },
-      uGradeTexture: { value: this.gradeTexture },
-      uGradeIndex: { value: 0 },
-      uGradeMin: { value: 0 },
-      uGradeMax: { value: 100 },
-      uGradeMinLim: { value: 0 },
-      uGradeMaxLim: { value: 100 },
-      uIsMbm: { value: false },
-      uMovementProgress: { value: 0 },
-      uOutlineColor: { value: new THREE.Color("white") },
-      uOutlineWidth: { value: 0.01 },
-      uShowOutline: { value: false },
-      uAllowAnalysis: { value: false },
-      uInPlane: { value: new THREE.Vector3(0, 0, 0) },
-      uIsBlastHolePick: { value: false },
-      uBlastHole: { value: new THREE.Vector4(0, 0, 0, 0) },
-      uBlastHoleRadius: { value: 0 },
-    };
+    this.mbmPositionAttribute = new THREE.InstancedBufferAttribute(
+      attributes.mbm.position,
+      3,
+    );
+    this.mbmPositionAttribute.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute("aMbmPosition", this.mbmPositionAttribute);
+
+    this.mbmBearingAttribute = new THREE.InstancedBufferAttribute(
+      attributes.mbm.bearings,
+      3,
+    );
+    this.mbmBearingAttribute.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute("aMbmBearings", this.mbmBearingAttribute);
+
+    this.mbmMmovementAttribute = new THREE.InstancedBufferAttribute(
+      attributes.mbm.movement,
+      3,
+    );
+    this.mbmMmovementAttribute.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute("aMbmMovement", this.mbmMmovementAttribute);
+
+    this.uniforms = uniforms;
 
     // Material
     const material = new THREE.ShaderMaterial({
@@ -144,101 +132,39 @@ export class BoxInstanceLayer {
 
     // Instanced mesh
     this.mesh = new THREE.InstancedMesh(geometry, material, capacity);
-
     this.mesh.count = 0;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-
     this.mesh.frustumCulled = false;
 
     scene.add(this.mesh);
   }
 
   // Add streaming batch
-  addData(data: BoxInstanceAttributes): void {
-    const batchCount = data.positions.length / 3;
+  addData(start: number, end: number): void {
+    const batchCount = end - start;
 
-    if (
-      !Number.isInteger(batchCount) ||
-      batchCount === 0 ||
-      data.scales.length !== batchCount * 3 ||
-      data.categories.length !== batchCount * 3 ||
-      data.grades.length !== batchCount * GRADE_WIDTH
-    ) {
-      throw new Error("Invalid box instance attribute lengths.");
-    }
+    this.positionAttribute.addUpdateRange(start * 3, batchCount * 3);
+    this.positionAttribute.needsUpdate = true;
 
-    if (data.mbm) {
-      if (
-        data.mbm.indices.length !== batchCount * 2 ||
-        data.mbm.position.length !== batchCount * 3 ||
-        data.mbm.bearings.length !== batchCount * 3 ||
-        data.mbm.movement.length !== batchCount * 3
-      ) {
-        throw new Error("Invalid MBM attribute lengths.");
-      }
-    }
+    this.scaleAttribute.addUpdateRange(start * 3, batchCount * 3);
+    this.scaleAttribute.needsUpdate = true;
 
-    const start = this.count;
-    const end = start + batchCount;
+    this.categoryAttribute.addUpdateRange(start * 3, batchCount * 3);
+    this.categoryAttribute.needsUpdate = true;
 
-    if (end > this.capacity) {
-      throw new Error(
-        `Box instance capacity exceeded: ${end}/${this.capacity}`,
-      );
-    }
+    this.mbmIndiceAttribute.addUpdateRange(start * 2, batchCount * 2);
+    this.mbmIndiceAttribute.needsUpdate = true;
 
-    // 1. Instance matrices
-    for (let i = 0; i < batchCount; i++) {
-      const sourceOffset = i * 3;
-      const instanceIndex = start + i;
+    this.mbmPositionAttribute.addUpdateRange(start * 3, batchCount * 3);
+    this.mbmPositionAttribute.needsUpdate = true;
 
-      this.dummy.position.set(
-        data.positions[sourceOffset],
-        data.positions[sourceOffset + 1],
-        data.positions[sourceOffset + 2],
-      );
+    this.mbmBearingAttribute.addUpdateRange(start * 3, batchCount * 3);
+    this.mbmBearingAttribute.needsUpdate = true;
 
-      this.dummy.scale.set(
-        data.scales[sourceOffset],
-        data.scales[sourceOffset + 1],
-        data.scales[sourceOffset + 2],
-      );
+    this.mbmMmovementAttribute.addUpdateRange(start * 3, batchCount * 3);
+    this.mbmMmovementAttribute.needsUpdate = true;
 
-      this.dummy.updateMatrix();
-
-      this.mesh.setMatrixAt(instanceIndex, this.dummy.matrix);
-    }
-
-    const instanceMatrix = this.mesh.instanceMatrix;
-
-    instanceMatrix.addUpdateRange(start * 16, batchCount * 16);
-    instanceMatrix.needsUpdate = true;
-
-    // 2. Categories
-    this.categories.set(data.categories, start * 3);
-
-    const categoryAttribute = this.mesh.geometry.getAttribute(
-      "aCategories",
-    ) as THREE.InstancedBufferAttribute;
-
-    categoryAttribute.addUpdateRange(start * 3, batchCount * 3);
-    categoryAttribute.gpuType = THREE.IntType;
-    categoryAttribute.needsUpdate = true;
-
-    // 3. Grade texture
-    const textureData = this.gradeTexture.image.data as Float32Array;
-
-    textureData.set(data.grades, start * GRADE_WIDTH);
-    this.gradeTexture.needsUpdate = true;
-
-    // 4. MBM attributes
-    if (data.mbm) {
-      this.updateMBM(data.mbm, start, batchCount);
-    }
-
-    // 5. Update active instance count
-    this.count = end;
-    this.mesh.count = this.count;
+    this.mesh.count = end;
   }
 
   // Category
@@ -306,95 +232,6 @@ export class BoxInstanceLayer {
     this.uniforms.uBlastHoleRadius.value = Math.max(0, radius);
   }
 
-  // MBM attributes
-  private updateMBM(
-    data: NonNullable<BoxInstanceAttributes["mbm"]>,
-    start: number,
-    batchCount: number,
-  ): void {
-    if (!this.mbm) {
-      this.mbm = {
-        indices: new Int32Array(this.capacity * 2),
-        position: new Float32Array(this.capacity * 3),
-        bearings: new Float32Array(this.capacity * 3),
-        movement: new Float32Array(this.capacity * 3),
-      };
-
-      const geometry = this.mesh.geometry;
-
-      const indicesAttribute = new THREE.InstancedBufferAttribute(
-        this.mbm.indices,
-        2,
-      );
-
-      const positionAttribute = new THREE.InstancedBufferAttribute(
-        this.mbm.position,
-        3,
-      );
-
-      const bearingsAttribute = new THREE.InstancedBufferAttribute(
-        this.mbm.bearings,
-        3,
-      );
-
-      const movementAttribute = new THREE.InstancedBufferAttribute(
-        this.mbm.movement,
-        3,
-      );
-
-      indicesAttribute.setUsage(THREE.DynamicDrawUsage);
-      positionAttribute.setUsage(THREE.DynamicDrawUsage);
-      bearingsAttribute.setUsage(THREE.DynamicDrawUsage);
-      movementAttribute.setUsage(THREE.DynamicDrawUsage);
-
-      geometry.setAttribute("aMbmIndices", indicesAttribute);
-      geometry.setAttribute("aMbmPosition", positionAttribute);
-      geometry.setAttribute("aMbmBearings", bearingsAttribute);
-      geometry.setAttribute("aMbmMovement", movementAttribute);
-
-      this.uniforms.uIsMbm.value = true;
-    }
-
-    this.mbm.indices.set(data.indices, start * 2);
-    this.mbm.position.set(data.position, start * 3);
-    this.mbm.bearings.set(data.bearings, start * 3);
-    this.mbm.movement.set(data.movement, start * 3);
-
-    const geometry = this.mesh.geometry;
-
-    const updates = [
-      {
-        name: "aMbmIndices",
-        offset: start * 2,
-        count: batchCount * 2,
-      },
-      {
-        name: "aMbmPosition",
-        offset: start * 3,
-        count: batchCount * 3,
-      },
-      {
-        name: "aMbmBearings",
-        offset: start * 3,
-        count: batchCount * 3,
-      },
-      {
-        name: "aMbmMovement",
-        offset: start * 3,
-        count: batchCount * 3,
-      },
-    ];
-
-    for (const update of updates) {
-      const attribute = geometry.getAttribute(
-        update.name,
-      ) as THREE.InstancedBufferAttribute;
-
-      attribute.addUpdateRange(update.offset, update.count);
-      attribute.needsUpdate = true;
-    }
-  }
-
   // Visibility
   setVisible(visible: boolean): void {
     this.mesh.visible = visible;
@@ -414,6 +251,6 @@ export class BoxInstanceLayer {
       material.dispose();
     }
 
-    this.gradeTexture.dispose();
+    // this.gradeTexture.dispose();
   }
 }

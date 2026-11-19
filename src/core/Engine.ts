@@ -22,6 +22,8 @@ import { stringDataToPosition } from "./layers/converter/stringDataToPosition";
 import { createViewportStore } from "./viewportStore";
 import { TextLayer } from "./layers/labeling/TextLayer";
 import { LineSegInstanceLayer } from "./layers/instance/LineSegInstnaceLayer";
+import { ShareMbmData } from "./layers/perf/ShareMbmData";
+import { mBMDataToShareMbm } from "./layers/converter/mBMDataToShareMbm";
 
 export class Engine {
   readonly viewportStore = createViewportStore();
@@ -90,8 +92,9 @@ export class Engine {
     );
 
     const capacity = 394017;
-    const mbmLayer = new BoxInstanceLayer(this.scene, capacity);
-    const memLineSegLayer = new LineSegInstanceLayer(this.scene, capacity);
+    const shareMbmData = new ShareMbmData(capacity);
+    const mbmLayer = new BoxInstanceLayer(this.scene, shareMbmData);
+    const memLineSegLayer = new LineSegInstanceLayer(this.scene, shareMbmData);
 
     const preStringLayer = new LineInstanceLayer(
       this.scene,
@@ -170,9 +173,10 @@ export class Engine {
         onChunk: (rows) => {
           if (shouldStop()) return;
 
-          const boxAttributes = mBMDataToBox(rows);
-          mbmLayer.addData(boxAttributes);
-          memLineSegLayer.addData(boxToLineSeg(boxAttributes));
+          const shareData = mBMDataToShareMbm(rows);
+          const { start, end } = shareMbmData.addData(shareData);
+          mbmLayer.addData(start, end);
+          memLineSegLayer.addData(start, end);
         },
       }),
 
