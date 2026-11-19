@@ -11,7 +11,6 @@ import type { PlaneControlLayer } from "./layers/control/PlaneControlLayer";
 import type { BoxInstanceLayer } from "./layers/instance/BoxInstnaceLayer";
 import type { LineInstanceLayer } from "./layers/instance/LineInstnaceLayer";
 import type { LineSegInstanceLayer } from "./layers/instance/LineSegInstnaceLayer";
-import type { MbmGroupInstanceLayer } from "./layers/instance/MbmGroupInstanceLayer";
 import type { MeshInstanceLayer } from "./layers/instance/MeshInstnaceLayer";
 import type { PipeInstanceLayer } from "./layers/instance/PipeInstanceLayer";
 import type { TextLayer } from "./layers/labeling/TextLayer";
@@ -46,16 +45,6 @@ export interface SceneLayers {
   preString: LineInstanceLayer | null;
   pstString: LineInstanceLayer | null;
   plane: PlaneControlLayer | null;
-}
-
-type MbmControlLayer = MbmGroupInstanceLayer;
-
-function forEachMbmLayer(
-  layers: Pick<SceneLayers, "mbm" | "mbmLineSeg">,
-  fn: (layer: MbmControlLayer) => void,
-): void {
-  if (layers.mbm) fn(layers.mbm);
-  if (layers.mbmLineSeg) fn(layers.mbmLineSeg);
 }
 
 function applySurfaceAndBoundaryVisibility(
@@ -114,9 +103,7 @@ function applyAnalysisPlane(
     plane.setVisible(visible);
   }
 
-  forEachMbmLayer(layers, (layer) => {
-    layer.setPlaneController(visible, xyz);
-  });
+  layers.mbm?.setPlaneController(visible, xyz);
 
   syncSurfacePlaneController(layers, surfaceVisible, visible, position);
 }
@@ -129,9 +116,7 @@ function syncMbmPlaneController(
 ): void {
   const xyz = new THREE.Vector3(position.x, position.y, position.z);
 
-  forEachMbmLayer(layers, (layer) => {
-    layer.setPlaneController(visible, xyz);
-  });
+  layers.mbm?.setPlaneController(visible, xyz);
 
   syncSurfacePlaneController(layers, surfaceVisible, visible, position);
 }
@@ -283,15 +268,14 @@ export function createSceneStore(viewportStore: ViewportStore) {
         plane,
       };
 
-      forEachMbmLayer(nextLayers, (layer) => {
-        layer.setCategoryIndex(mbmCatIndex);
-        layer.setGradeIndex(mbmGradeIndex);
-        layer.setColorDisplayMode(mbmColorDisp);
-        layer.setMovementProgress(mbmMovementProgress);
-        layer.setFilterByDisplacement(mbmFilterByDisplacement);
-        layer.setGradeLimit(mbmGradeMinLim, mbmGradeMaxLim);
-        layer.setBlastHoleIntersection(null);
-      });
+      // Shared uniforms — one write reaches box + line-seg materials.
+      mbm.setCategoryIndex(mbmCatIndex);
+      mbm.setGradeIndex(mbmGradeIndex);
+      mbm.setColorDisplayMode(mbmColorDisp);
+      mbm.setMovementProgress(mbmMovementProgress);
+      mbm.setFilterByDisplacement(mbmFilterByDisplacement);
+      mbm.setGradeLimit(mbmGradeMinLim, mbmGradeMaxLim);
+      mbm.setBlastHoleIntersection(null);
 
       // Outline exists on the box layer only.
       mbm.setShowOutline(mbmShowOutline);
@@ -605,9 +589,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
         throw new Error("MBM category index must be between 0 and 2.");
       }
 
-      forEachMbmLayer(get().layers, (layer) => {
-        layer.setCategoryIndex(val);
-      });
+      get().layers.mbm?.setCategoryIndex(val);
 
       set({ mbmCatIndex: val });
       markDirty();
@@ -620,10 +602,8 @@ export function createSceneStore(viewportStore: ViewportStore) {
         throw new Error(`Unknown grade index: ${index}`);
       }
 
-      forEachMbmLayer(get().layers, (layer) => {
-        layer.setGradeIndex(index);
-        layer.setGradeLimit(range.min, range.max);
-      });
+      get().layers.mbm?.setGradeIndex(index);
+      get().layers.mbm?.setGradeLimit(range.min, range.max);
 
       set({
         mbmGradeIndex: index,
@@ -638,9 +618,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
         throw new Error("Color display mode must be 0 or 1.");
       }
 
-      forEachMbmLayer(get().layers, (layer) => {
-        layer.setColorDisplayMode(mode);
-      });
+      get().layers.mbm?.setColorDisplayMode(mode);
       set({ mbmColorDisp: mode });
       markDirty();
     },
@@ -648,9 +626,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
     setMovementProgress: (val) => {
       const progress = Math.min(1, Math.max(0, val));
 
-      forEachMbmLayer(get().layers, (layer) => {
-        layer.setMovementProgress(progress);
-      });
+      get().layers.mbm?.setMovementProgress(progress);
       set({ mbmMovementProgress: progress });
       markDirty();
     },
@@ -658,9 +634,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
     setFilterByDisplacement: (filterValue) => {
       const value = Number.isFinite(filterValue) ? Math.max(0, filterValue) : 0;
 
-      forEachMbmLayer(get().layers, (layer) => {
-        layer.setFilterByDisplacement(value);
-      });
+      get().layers.mbm?.setFilterByDisplacement(value);
       set({ mbmFilterByDisplacement: value });
       markDirty();
     },
@@ -669,9 +643,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
       const nextMin = Number.isFinite(min) ? min : get().mbmGradeMinLim;
       const nextMax = Number.isFinite(max) ? max : get().mbmGradeMaxLim;
 
-      forEachMbmLayer(get().layers, (layer) => {
-        layer.setGradeLimit(nextMin, nextMax);
-      });
+      get().layers.mbm?.setGradeLimit(nextMin, nextMax);
       set({ mbmGradeMinLim: nextMin, mbmGradeMaxLim: nextMax });
       markDirty();
     },
@@ -714,9 +686,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
 
     setBlastHolePick: (hole) => {
       if (hole == null) {
-        forEachMbmLayer(get().layers, (layer) => {
-          layer.setBlastHoleIntersection(null, 0);
-        });
+        get().layers.mbm?.setBlastHoleIntersection(null, 0);
         get().layers.blastHoleLabel?.setPending(null);
         get().layers.blastHoleLabel?.setIsPicked(null);
         viewportStore.getState().flyHome();
@@ -740,9 +710,7 @@ export function createSceneStore(viewportStore: ViewportStore) {
       const position = target.clone().add(CLOSE_CAMERA_OFFSET);
       const labelId = Number(hole.BHID);
 
-      forEachMbmLayer(get().layers, (layer) => {
-        layer.setBlastHoleIntersection(xyzw, radius);
-      });
+      get().layers.mbm?.setBlastHoleIntersection(xyzw, radius);
       get().layers.blastHoleLabel?.setIsPicked(
         Number.isFinite(labelId) ? labelId : null,
       );

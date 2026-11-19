@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import { GRADE_RANGES } from "../../core/layers/instance/MbmGroupInstanceLayer";
 import type { SceneStore } from "../../core/store";
 import { useSceneStore } from "../hooks/useSceneStore";
@@ -53,6 +54,38 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
     (state) => state.setMovementProgress,
   );
 
+  const [localMovementProgress, setLocalMovementProgress] =
+    useState(movementProgress);
+  const movementRafIdRef = useRef(0);
+  const latestMovementProgressRef = useRef(movementProgress);
+
+  useEffect(() => {
+    setLocalMovementProgress(movementProgress);
+  }, [movementProgress]);
+
+  const updateMovementProgress = useCallback(
+    (progress: number) => {
+      latestMovementProgressRef.current = progress;
+
+      if (movementRafIdRef.current) return;
+
+      movementRafIdRef.current = requestAnimationFrame(() => {
+        setMovementProgress(latestMovementProgressRef.current);
+        movementRafIdRef.current = 0;
+      });
+    },
+    [setMovementProgress],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (movementRafIdRef.current) {
+        cancelAnimationFrame(movementRafIdRef.current);
+        movementRafIdRef.current = 0;
+      }
+    };
+  }, []);
+
   const filterByDisplacement = useSceneStore(
     sceneStore,
     (state) => state.mbmFilterByDisplacement,
@@ -98,20 +131,55 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
     (state) => state.setGradeLimit,
   );
 
+  const [localGradeMinLim, setLocalGradeMinLim] = useState(gradeMinLim);
+  const [localGradeMaxLim, setLocalGradeMaxLim] = useState(gradeMaxLim);
+  const gradeLimitRafIdRef = useRef(0);
+  const latestGradeLimitRef = useRef({ min: gradeMinLim, max: gradeMaxLim });
+
+  useEffect(() => {
+    setLocalGradeMinLim(gradeMinLim);
+    setLocalGradeMaxLim(gradeMaxLim);
+    latestGradeLimitRef.current = { min: gradeMinLim, max: gradeMaxLim };
+  }, [gradeMinLim, gradeMaxLim]);
+
+  const updateGradeLimit = useCallback(
+    (min: number, max: number) => {
+      latestGradeLimitRef.current = { min, max };
+
+      if (gradeLimitRafIdRef.current) return;
+
+      gradeLimitRafIdRef.current = requestAnimationFrame(() => {
+        const latest = latestGradeLimitRef.current;
+        setGradeLimit(latest.min, latest.max);
+        gradeLimitRafIdRef.current = 0;
+      });
+    },
+    [setGradeLimit],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (gradeLimitRafIdRef.current) {
+        cancelAnimationFrame(gradeLimitRafIdRef.current);
+        gradeLimitRafIdRef.current = 0;
+      }
+    };
+  }, []);
+
   const showCategory = colorDisp === 0;
   const gradeRange = GRADE_RANGES[mbmGradeIndex];
   const gradeSpan = Math.max(gradeRange.max - gradeRange.min, 0.001);
   const gradeStep = gradeSpan >= 10 ? 1 : 0.001;
   const gradeMinPct =
-    ((gradeMinLim - gradeRange.min) / gradeSpan) * 100;
+    ((localGradeMinLim - gradeRange.min) / gradeSpan) * 100;
   const gradeMaxPct =
-    ((gradeMaxLim - gradeRange.min) / gradeSpan) * 100;
+    ((localGradeMaxLim - gradeRange.min) / gradeSpan) * 100;
 
   return (
     <div className="mbm-panel">
       <div className="mbm-panel__section">
         <div className="mbm-panel__header">
-          <span className="mbm-panel__title">MBM</span>
+          <span className="mbm-panel__title">Blast Model &amp; MBM</span>
           <span className="mbm-panel__subtitle">Color display</span>
         </div>
 
@@ -188,9 +256,9 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
           <div className="mbm-panel__slider-header">
             <span className="mbm-panel__subtitle">Limit</span>
             <span className="mbm-panel__slider-value">
-              {gradeMinLim.toFixed(gradeStep < 1 ? 3 : 0)}
+              {localGradeMinLim.toFixed(gradeStep < 1 ? 3 : 0)}
               {" – "}
-              {gradeMaxLim.toFixed(gradeStep < 1 ? 3 : 0)}
+              {localGradeMaxLim.toFixed(gradeStep < 1 ? 3 : 0)}
             </span>
           </div>
 
@@ -210,12 +278,14 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
               min={gradeRange.min}
               max={gradeRange.max}
               step={gradeStep}
-              value={gradeMinLim}
+              value={localGradeMinLim}
               aria-label="Grade minimum limit"
               onChange={(event) => {
                 const next = Number(event.target.value);
                 if (!Number.isFinite(next)) return;
-                setGradeLimit(Math.min(next, gradeMaxLim), gradeMaxLim);
+                const min = Math.min(next, localGradeMaxLim);
+                setLocalGradeMinLim(min);
+                updateGradeLimit(min, localGradeMaxLim);
               }}
             />
 
@@ -225,12 +295,14 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
               min={gradeRange.min}
               max={gradeRange.max}
               step={gradeStep}
-              value={gradeMaxLim}
+              value={localGradeMaxLim}
               aria-label="Grade maximum limit"
               onChange={(event) => {
                 const next = Number(event.target.value);
                 if (!Number.isFinite(next)) return;
-                setGradeLimit(gradeMinLim, Math.max(next, gradeMinLim));
+                const max = Math.max(next, localGradeMinLim);
+                setLocalGradeMaxLim(max);
+                updateGradeLimit(localGradeMinLim, max);
               }}
             />
           </div>
@@ -243,7 +315,7 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
         <div className="mbm-panel__slider-header">
           <span className="mbm-panel__subtitle">Movement</span>
           <span className="mbm-panel__slider-value">
-            {movementProgress.toFixed(3)}
+            {localMovementProgress.toFixed(3)}
           </span>
         </div>
 
@@ -253,10 +325,12 @@ export function MbmPanel({ sceneStore }: MbmPanelProps) {
           min={0}
           max={1}
           step={0.001}
-          value={movementProgress}
+          value={localMovementProgress}
           aria-label="Movement progress"
           onChange={(event) => {
-            setMovementProgress(Number(event.target.value));
+            const next = Number(event.target.value);
+            setLocalMovementProgress(next);
+            updateMovementProgress(next);
           }}
         />
       </div>

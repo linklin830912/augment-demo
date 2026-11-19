@@ -7,7 +7,7 @@ interface LayerPanelProps {
 }
 
 const LAYERS: { id: LayerId; label: string }[] = [
-  { id: "mbm", label: "MBM" },
+  { id: "mbm", label: "Blast Model & MBM" },
   { id: "blastHole", label: "Blast holes" },
 ];
 
@@ -57,44 +57,6 @@ export function LayerPanel({ sceneStore }: LayerPanelProps) {
       <span className="layer-panel__title">Layers</span>
 
       <div className="layer-panel__list">
-        <button
-          type="button"
-          className={`layer-panel__row ${
-            showSurfaceAndBoundary ? "layer-panel__row--active" : ""
-          }`}
-          aria-pressed={showSurfaceAndBoundary}
-          onClick={() => setShowSurfaceAndBoundary(!showSurfaceAndBoundary)}
-        >
-          <span className="layer-panel__label">Surface &amp; boundary</span>
-          <span
-            className={`layer-panel__switch ${
-              showSurfaceAndBoundary ? "layer-panel__switch--on" : ""
-            }`}
-            aria-hidden="true"
-          >
-            <span className="layer-panel__switch-thumb" />
-          </span>
-        </button>
-
-        <button
-          type="button"
-          className={`layer-panel__row ${
-            showAnalysis ? "layer-panel__row--active" : ""
-          }`}
-          aria-pressed={showAnalysis}
-          onClick={() => setShowAnalysis(!showAnalysis)}
-        >
-          <span className="layer-panel__label">Analysis</span>
-          <span
-            className={`layer-panel__switch ${
-              showAnalysis ? "layer-panel__switch--on" : ""
-            }`}
-            aria-hidden="true"
-          >
-            <span className="layer-panel__switch-thumb" />
-          </span>
-        </button>
-
         <div
           className={`layer-panel__toggle ${
             modeEnabled ? "" : "layer-panel__toggle--disabled"
@@ -127,6 +89,25 @@ export function LayerPanel({ sceneStore }: LayerPanelProps) {
           </button>
         </div>
 
+        <button
+          type="button"
+          className={`layer-panel__row ${
+            showSurfaceAndBoundary ? "layer-panel__row--active" : ""
+          }`}
+          aria-pressed={showSurfaceAndBoundary}
+          onClick={() => setShowSurfaceAndBoundary(!showSurfaceAndBoundary)}
+        >
+          <span className="layer-panel__label">Surface &amp; boundary</span>
+          <span
+            className={`layer-panel__switch ${
+              showSurfaceAndBoundary ? "layer-panel__switch--on" : ""
+            }`}
+            aria-hidden="true"
+          >
+            <span className="layer-panel__switch-thumb" />
+          </span>
+        </button>
+
         {LAYERS.map((layer) => {
           const visible = layerVisibility[layer.id];
 
@@ -152,6 +133,25 @@ export function LayerPanel({ sceneStore }: LayerPanelProps) {
             </button>
           );
         })}
+
+        <button
+          type="button"
+          className={`layer-panel__row ${
+            showAnalysis ? "layer-panel__row--active" : ""
+          }`}
+          aria-pressed={showAnalysis}
+          onClick={() => setShowAnalysis(!showAnalysis)}
+        >
+          <span className="layer-panel__label">Analysis</span>
+          <span
+            className={`layer-panel__switch ${
+              showAnalysis ? "layer-panel__switch--on" : ""
+            }`}
+            aria-hidden="true"
+          >
+            <span className="layer-panel__switch-thumb" />
+          </span>
+        </button>
       </div>
     </div>
   );
